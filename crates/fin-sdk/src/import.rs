@@ -819,6 +819,13 @@ fn filter_new_transactions(
     filter_duplicate_transactions(transactions, &existing_pairs)
 }
 
+fn is_provider_balance_adjustment(transaction: &CanonicalTransaction) -> bool {
+    transaction
+        .raw_description
+        .starts_with("Vanguard portfolio valuation")
+        && transaction.balance_minor.is_some()
+}
+
 fn placeholders(count: usize) -> String {
     std::iter::repeat_n("?", count)
         .collect::<Vec<_>>()
@@ -916,6 +923,85 @@ fn reconcile_full_export_accounts(
         replaced_provider_transactions,
         replaced_journal_entries,
     })
+}
+
+fn account_balance_excluding_journals(
+    connection: &Connection,
+    account_id: &str,
+    excluded_journal_entry_ids: &[String],
+) -> Result<i64> {
+    let mut params = vec![account_id.to_owned(), format!("{account_id}:%")];
+    let exclusion = if excluded_journal_entry_ids.is_empty() {
+        String::new()
+    } else {
+        params.extend(excluded_journal_entry_ids.iter().cloned());
+        format!(
+            " AND p.journal_entry_id NOT IN ({})",
+            placeholders(excluded_journal_entry_ids.len())
+        )
+    };
+    let sql = format!(
+        "SELECT COALESCE(SUM(p.amount_minor), 0)\n         FROM postings p\n         WHERE (p.account_id = ? OR p.account_id LIKE ?){exclusion}"
+    );
+    connection
+        .query_row(&sql, params_from_iter(params.iter()), |row| row.get(0))
+        .map_err(Into::into)
+}
+
+fn adjust_provider_balance_transactions(
+    connection: &Connection,
+    mut transactions: Vec<CanonicalTransaction>,
+    accounts_touched: &[String],
+    mode: ImportMode,
+) -> Result<Vec<CanonicalTransaction>> {
+    let adjustment_accounts = transactions
+        .iter()
+        .filter(|transaction| is_provider_balance_adjustment(transaction))
+        .map(|transaction| transaction.chart_account_id.clone())
+        .collect::<BTreeSet<_>>();
+    if adjustment_accounts.is_empty() {
+        return Ok(transactions);
+    }
+
+    let excluded_journal_entry_ids = if mode == ImportMode::FullExport {
+        provider_journal_entry_ids_for_accounts(connection, accounts_touched)?
+    } else {
+        Vec::new()
+    };
+    let mut balances = BTreeMap::new();
+    for account_id in adjustment_accounts {
+        balances.insert(
+            account_id.clone(),
+            account_balance_excluding_journals(
+                connection,
+                &account_id,
+                &excluded_journal_entry_ids,
+            )?,
+        );
+    }
+
+    let mut order = (0..transactions.len()).collect::<Vec<_>>();
+    order.sort_by(|left, right| {
+        transactions[*left]
+            .posted_at
+            .cmp(&transactions[*right].posted_at)
+            .then_with(|| transactions[*left].id.cmp(&transactions[*right].id))
+    });
+
+    for index in order {
+        let transaction = &mut transactions[index];
+        let Some(running_balance) = balances.get_mut(&transaction.chart_account_id) else {
+            continue;
+        };
+        if is_provider_balance_adjustment(transaction)
+            && let Some(provider_balance_minor) = transaction.balance_minor
+        {
+            transaction.amount_minor = provider_balance_minor - *running_balance;
+        }
+        *running_balance += transaction.amount_minor;
+    }
+
+    Ok(transactions)
 }
 
 fn transfer_days_delta(a: &str, b: &str) -> Option<i64> {
@@ -1349,6 +1435,12 @@ pub fn import_inbox(options: ImportInboxOptions) -> Result<ImportResult> {
     } else {
         filter_new_transactions(&connection, canonical)?
     };
+    let new_transactions = adjust_provider_balance_transactions(
+        &connection,
+        new_transactions,
+        &accounts_touched,
+        options.mode,
+    )?;
     let unique_transactions = new_transactions.len();
     let (transfer_pairs, transfer_matched) = detect_transfer_pairs(&new_transactions);
     let non_transfers = new_transactions
@@ -1438,8 +1530,10 @@ mod tests {
         for (id, account_type) in [
             ("Assets:Personal:Monzo", "asset"),
             ("Assets:Personal:Savings", "asset"),
+            ("Assets:Personal:Investments", "asset"),
             ("Assets:Business:Wise", "asset"),
             ("Expenses:Other", "expense"),
+            ("Equity:Investments", "equity"),
             ("Income:Other", "income"),
         ] {
             connection
@@ -1669,5 +1763,58 @@ mod tests {
 
         assert_eq!(filtered.len(), 1);
         assert_eq!(duplicates, 1);
+    }
+
+    #[test]
+    fn provider_balance_adjustment_marks_valuation_to_exported_balance() {
+        let connection = test_connection();
+        insert_provider_entry(
+            &connection,
+            "je-old-investment",
+            "Assets:Personal:Investments",
+            "old-vanguard",
+            1_000,
+        );
+        let transactions = vec![
+            CanonicalTransaction {
+                id: "deposit".to_owned(),
+                chart_account_id: "Assets:Personal:Investments".to_owned(),
+                posted_at: "2026-05-11T00:00:00".to_owned(),
+                amount_minor: 50_000,
+                currency: "GBP".to_owned(),
+                raw_description: "Regular Deposit".to_owned(),
+                clean_description: "Vanguard Deposit".to_owned(),
+                counterparty: None,
+                category: Some("Investment".to_owned()),
+                provider_txn_id: Some("vanguard-deposit".to_owned()),
+                balance_minor: None,
+                source_file: "vanguard.csv".to_owned(),
+            },
+            CanonicalTransaction {
+                id: "valuation".to_owned(),
+                chart_account_id: "Assets:Personal:Investments".to_owned(),
+                posted_at: "2026-05-30T00:00:00".to_owned(),
+                amount_minor: 0,
+                currency: "GBP".to_owned(),
+                raw_description: "Vanguard portfolio valuation (2026-05-30)".to_owned(),
+                clean_description: "Vanguard".to_owned(),
+                counterparty: None,
+                category: Some("Investment".to_owned()),
+                provider_txn_id: Some("vanguard-valuation-2026-05-30".to_owned()),
+                balance_minor: Some(2_767_129),
+                source_file: "valuation.pdf".to_owned(),
+            },
+        ];
+
+        let adjusted = adjust_provider_balance_transactions(
+            &connection,
+            transactions,
+            &["Assets:Personal:Investments".to_owned()],
+            ImportMode::FullExport,
+        )
+        .expect("adjust valuation");
+
+        assert_eq!(adjusted[0].amount_minor, 50_000);
+        assert_eq!(adjusted[1].amount_minor, 2_717_129);
     }
 }

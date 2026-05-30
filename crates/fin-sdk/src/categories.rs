@@ -151,6 +151,12 @@ pub fn map_category_to_account(
         return "Equity:Transfers".to_owned();
     }
 
+    if let Some(category) = category
+        && normalize(category) == "investment"
+    {
+        return "Equity:Investments".to_owned();
+    }
+
     if is_internal_transfer(description) {
         return "Equity:Transfers".to_owned();
     }
@@ -192,4 +198,22 @@ pub fn map_category_to_account(
     }
 
     map_to_expense_account(category)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::map_category_to_account;
+
+    #[test]
+    fn investment_inflows_are_equity_movements() {
+        assert_eq!(
+            map_category_to_account(
+                Some("Investment"),
+                "Vanguard portfolio valuation",
+                true,
+                Some("Assets:Personal:Investments"),
+            ),
+            "Equity:Investments"
+        );
+    }
 }
