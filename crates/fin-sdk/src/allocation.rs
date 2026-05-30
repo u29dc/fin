@@ -372,7 +372,7 @@ fn materialize_segments(inputs: Vec<SegmentInput>) -> Vec<AllocationSegment> {
             }
         })
         .collect::<Vec<_>>();
-    segments.sort_by(|left, right| left.bucket.cmp(&right.bucket));
+    segments.sort_by_key(|segment| segment.bucket);
     segments
 }
 

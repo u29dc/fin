@@ -463,16 +463,8 @@ impl App {
     fn handle_main_key(&mut self, key_event: KeyEvent) {
         if self.route == Route::Transactions {
             match key_event.code {
-                KeyCode::PageUp => {
-                    if self.rewind_transactions_page() {
-                        return;
-                    }
-                }
-                KeyCode::PageDown => {
-                    if self.advance_transactions_page() {
-                        return;
-                    }
-                }
+                KeyCode::PageUp if self.rewind_transactions_page() => return,
+                KeyCode::PageDown if self.advance_transactions_page() => return,
                 _ => {}
             }
         }

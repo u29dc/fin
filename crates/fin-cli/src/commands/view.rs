@@ -63,10 +63,8 @@ pub fn run_transactions(
     let runtime = open_runtime("view.transactions", options.db.as_deref(), true)?;
     let chart_account_ids = if let Some(group) = group {
         Some(fin_sdk::group_asset_account_ids(runtime.config(), group))
-    } else if let Some(account) = account {
-        Some(vec![account.to_owned()])
     } else {
-        None
+        account.map(|account| vec![account.to_owned()])
     };
     let query_options = TransactionQueryOptions {
         chart_account_ids,
