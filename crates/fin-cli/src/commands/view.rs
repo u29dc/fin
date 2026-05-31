@@ -51,27 +51,33 @@ pub fn run_accounts(
     })
 }
 
+pub struct TransactionViewRequest<'a> {
+    pub account: Option<&'a str>,
+    pub group: Option<&'a str>,
+    pub from: Option<&'a str>,
+    pub to: Option<&'a str>,
+    pub search: Option<&'a str>,
+    pub domain: Option<&'a str>,
+    pub limit: usize,
+}
+
 pub fn run_transactions(
     options: &GlobalOptions,
-    account: Option<&str>,
-    group: Option<&str>,
-    from: Option<&str>,
-    to: Option<&str>,
-    search: Option<&str>,
-    limit: usize,
+    request: TransactionViewRequest<'_>,
 ) -> Result<CommandResult, CommandFailure> {
     let runtime = open_runtime("view.transactions", options.db.as_deref(), true)?;
-    let chart_account_ids = if let Some(group) = group {
+    let chart_account_ids = if let Some(group) = request.group {
         Some(fin_sdk::group_asset_account_ids(runtime.config(), group))
     } else {
-        account.map(|account| vec![account.to_owned()])
+        request.account.map(|account| vec![account.to_owned()])
     };
     let query_options = TransactionQueryOptions {
         chart_account_ids,
-        from: from.map(std::string::ToString::to_string),
-        to: to.map(std::string::ToString::to_string),
-        search: search.map(std::string::ToString::to_string),
-        limit,
+        from: request.from.map(std::string::ToString::to_string),
+        to: request.to.map(std::string::ToString::to_string),
+        search: request.search.map(std::string::ToString::to_string),
+        domain_id: request.domain.map(fin_sdk::normalize_domain_id),
+        limit: request.limit,
     };
     let transactions = view_transactions(runtime.connection(), &query_options)
         .map_err(|error| map_fin_error("view.transactions", error))?;
@@ -80,6 +86,7 @@ pub fn run_transactions(
         .map(|row| {
             json!({
                 "date": row.posted_at,
+                "domain": row.domain_id,
                 "account": row.chart_account_id,
                 "amount": row.amount_minor,
                 "description": row.clean_description,
@@ -111,9 +118,10 @@ fn render_transactions_text(rows: &[TransactionRow], format: Option<TextFormat>)
     }
 }
 
-fn transaction_cells(row: &TransactionRow) -> [String; 5] {
+fn transaction_cells(row: &TransactionRow) -> [String; 6] {
     [
         clean_cell(&row.posted_at),
+        clean_cell(&row.domain_id),
         clean_cell(&row.chart_account_id),
         row.amount_minor.to_string(),
         clean_cell(&row.clean_description),
@@ -135,13 +143,13 @@ fn clean_cell(value: &str) -> String {
 }
 
 fn render_transactions_tsv(rows: &[TransactionRow]) -> String {
-    let mut lines = vec!["date\taccount\tamount\tdescription\tid".to_owned()];
+    let mut lines = vec!["date\tdomain\taccount\tamount\tdescription\tid".to_owned()];
     lines.extend(rows.iter().map(|row| transaction_cells(row).join("\t")));
     lines.join("\n")
 }
 
 fn render_transactions_table(rows: &[TransactionRow]) -> String {
-    let headers = ["date", "account", "amount", "description", "id"];
+    let headers = ["date", "domain", "account", "amount", "description", "id"];
     let body = rows.iter().map(transaction_cells).collect::<Vec<_>>();
     let mut widths = headers
         .iter()

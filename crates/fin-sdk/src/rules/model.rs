@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::domains::normalize_domain_id;
 use crate::error::{FinError, Result};
 
 fn default_true() -> bool {
@@ -29,6 +30,8 @@ pub struct NameMappingRule {
     pub target: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub case_sensitive: bool,
     #[serde(default, skip_serializing_if = "is_contains")]
@@ -86,6 +89,7 @@ struct RawRule {
     target: Option<String>,
     replace: Option<String>,
     category: Option<String>,
+    domain: Option<String>,
     #[serde(default, alias = "caseSensitive")]
     case_sensitive: Option<bool>,
     #[serde(default, alias = "matchMode")]
@@ -112,6 +116,11 @@ impl RawRule {
             patterns,
             target,
             category: self.category,
+            domain: self
+                .domain
+                .as_deref()
+                .map(normalize_domain_id)
+                .filter(|value| !value.is_empty()),
             case_sensitive: self.case_sensitive.unwrap_or(false),
             match_mode: self.match_mode.unwrap_or_default(),
         })
@@ -204,5 +213,25 @@ mod tests {
         let merged = merge_rule_overrides(&base, overrides);
         assert_eq!(merged.rules.len(), 1);
         assert_eq!(merged.rules[0].target, "Wise");
+    }
+
+    #[test]
+    fn parses_and_normalizes_rule_domain() {
+        let overrides = parse_json_rules(
+            r#"
+{
+  "rules": [
+    {
+      "patterns": ["PHARMACY"],
+      "target": "Pharmacy",
+      "domain": "health"
+    }
+  ]
+}
+"#,
+        )
+        .expect("rules parse");
+
+        assert_eq!(overrides.rules[0].domain.as_deref(), Some("HEALTH"));
     }
 }

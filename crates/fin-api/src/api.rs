@@ -12,23 +12,25 @@ use fin_sdk::rules::{NameMappingConfig, load_rules, resolve_rules_path};
 use fin_sdk::{
     AccountBalanceRow, AuditPayeePoint, BalanceSeriesQueryOptions, BalanceSheet, CashflowKpis,
     CashflowTotals, CategoryBreakdownPoint, CategoryMedianPoint, ConfigShowData,
-    ConfigValidationResult, ContributionPoint, DailyBalancePoint, DescriptionSummary, EnvelopeMeta,
+    ConfigValidationResult, ContributionPoint, DailyBalancePoint, DescriptionSummary,
+    DomainAuditOptions, DomainAuditRow, DomainReport, DomainReportOptions, EnvelopeMeta,
     ErrorEnvelope, ErrorPayload, ExpenseHierarchyNode, ExpenseHierarchyNodeKind, FinError,
     FinSdkError, FlowGraph, FlowNodeKind, FlowQueryOptions, GlobalFlag, GroupAllocationSnapshot,
     HealthCheckOptions, HealthPoint, HealthReport, HierarchyQueryOptions, JournalEntryRow,
-    LedgerQueryOptions, ReserveBreakdownPoint, ReserveMode, RollupMode, RuntimeContext,
-    RuntimeContextOptions, RunwayPoint, RunwayProjectionOptions, RunwayProjectionReport,
-    SDK_VERSION, SortDirection, SuccessEnvelope, SummaryReport, ToolMeta, TransactionCursor,
-    TransactionDetail, TransactionListRow, TransactionPageQuery, TransactionSortField,
-    ValidationError, account_daily_balance_series, audit_payees, build_config_show,
-    cumulative_contribution_series, discover_descriptions, discover_unmapped_descriptions,
-    get_balance_sheet, global_flags, group_category_breakdown, group_category_monthly_median,
-    group_daily_balance_series, group_expense_hierarchy, group_flow_graph, ledger_entry_count,
-    load_transaction_detail, merged_accounts_daily_balance_series, project_consolidated_runway,
+    LedgerQueryOptions, OwnershipMode, ReserveBreakdownPoint, ReserveMode, RollupMode,
+    RuntimeContext, RuntimeContextOptions, RunwayPoint, RunwayProjectionOptions,
+    RunwayProjectionReport, SDK_VERSION, SortDirection, SuccessEnvelope, SummaryReport, ToolMeta,
+    TransactionCursor, TransactionDetail, TransactionListRow, TransactionPageQuery,
+    TransactionSortField, ValidationError, account_daily_balance_series, audit_domains,
+    audit_payees, build_config_show, cumulative_contribution_series, discover_descriptions,
+    discover_unmapped_descriptions, get_balance_sheet, global_flags, group_category_breakdown,
+    group_category_monthly_median, group_daily_balance_series, group_expense_hierarchy,
+    group_flow_graph, ledger_entry_count, load_transaction_detail,
+    merged_accounts_daily_balance_series, normalize_domain_id, project_consolidated_runway,
     project_group_runway, query_transactions_page, report_cashflow, report_cashflow_kpis,
-    report_group_allocation_for_month, report_health_with_mode, report_reserves_with_mode,
-    report_runway, report_summary, run_health_checks, sdk_banner, tool_registry, validate_config,
-    view_accounts, view_ledger,
+    report_domains, report_group_allocation_for_month, report_health_with_mode,
+    report_reserves_with_mode, report_runway, report_summary, run_health_checks, sdk_banner,
+    tool_registry, validate_config, view_accounts, view_ledger,
 };
 use serde::{Deserialize, Serialize};
 
@@ -170,7 +172,7 @@ impl ApiError {
                 tool,
                 "NO_RULES",
                 format!("Rules file not found: {}", path.display()),
-                "Create fin.rules.json or run `fin rules migrate-ts`.",
+                "Create fin.rules.json from fin.rules.example.json.",
                 started,
             ),
             FinError::RulesInvalid { path, message } => Self::blocked(
@@ -346,6 +348,7 @@ struct ViewTransactionsQuery {
     from: Option<String>,
     to: Option<String>,
     search: Option<String>,
+    domain: Option<String>,
     #[serde(default = "default_page_limit")]
     limit: usize,
     #[serde(default = "default_sort_field")]
@@ -363,6 +366,7 @@ impl Default for ViewTransactionsQuery {
             from: None,
             to: None,
             search: None,
+            domain: None,
             limit: default_page_limit(),
             sort_field: default_sort_field(),
             sort_direction: default_sort_direction(),
@@ -459,6 +463,28 @@ struct ReportAuditQuery {
     #[serde(default = "default_audit_limit")]
     limit: usize,
     to: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct DomainsAuditQuery {
+    from: Option<String>,
+    to: Option<String>,
+    group: Option<String>,
+    #[serde(default = "default_audit_limit")]
+    limit: usize,
+    min_amount: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReportDomainsQuery {
+    include: Option<String>,
+    #[serde(default = "default_report_months")]
+    months: usize,
+    from: Option<String>,
+    to: Option<String>,
+    ownership_mode: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -591,6 +617,7 @@ struct RulesShowPayload {
     rules_path: String,
     external_loaded: bool,
     rule_count: usize,
+    domain_rule_count: usize,
     warn_on_unmapped: bool,
     fallback_to_raw: bool,
 }
@@ -603,6 +630,7 @@ struct RulesValidationPayload {
     rules_path: String,
     external_loaded: bool,
     rule_count: usize,
+    domain_rule_count: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -720,6 +748,13 @@ struct AuditPayload {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct DomainsAuditPayload {
+    domains: Vec<DomainAuditRow>,
+    unknown_count: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct DashboardKpisPayload {
     group_id: String,
     group_label: String,
@@ -796,6 +831,7 @@ pub fn build_router(state: ApiState) -> Router {
         .route("/v1/config/validate", get(config_validate_handler))
         .route("/v1/rules/show", get(rules_show_handler))
         .route("/v1/rules/validate", get(rules_validate_handler))
+        .route("/v1/domains/audit", get(domains_audit_handler))
         .route("/v1/sanitize/discover", get(sanitize_discover_handler))
         .route("/v1/view/accounts", get(view_accounts_handler))
         .route("/v1/view/transactions", get(view_transactions_handler))
@@ -809,6 +845,7 @@ pub fn build_router(state: ApiState) -> Router {
         .route("/v1/report/health", get(report_health_handler))
         .route("/v1/report/runway", get(report_runway_handler))
         .route("/v1/report/reserves", get(report_reserves_handler))
+        .route("/v1/report/domains", get(report_domains_handler))
         .route("/v1/report/categories", get(report_categories_handler))
         .route("/v1/report/audit", get(report_audit_handler))
         .route("/v1/report/summary", get(report_summary_handler))
@@ -946,6 +983,12 @@ async fn rules_show_handler(
         rules_path: loaded.resolved_path.display().to_string(),
         external_loaded: loaded.external_loaded,
         rule_count: loaded.config.rules.len(),
+        domain_rule_count: loaded
+            .config
+            .rules
+            .iter()
+            .filter(|rule| rule.domain.is_some())
+            .count(),
         warn_on_unmapped: loaded.config.warn_on_unmapped,
         fallback_to_raw: loaded.config.fallback_to_raw,
     };
@@ -979,6 +1022,12 @@ async fn rules_validate_handler(
             rules_path: resolved_path.display().to_string(),
             external_loaded: loaded.external_loaded,
             rule_count: loaded.config.rules.len(),
+            domain_rule_count: loaded
+                .config
+                .rules
+                .iter()
+                .filter(|rule| rule.domain.is_some())
+                .count(),
         },
         Err(error) => RulesValidationPayload {
             valid: false,
@@ -989,6 +1038,7 @@ async fn rules_validate_handler(
             rules_path: resolved_path.display().to_string(),
             external_loaded: false,
             rule_count: 0,
+            domain_rule_count: 0,
         },
     };
 
@@ -997,6 +1047,46 @@ async fn rules_validate_handler(
         payload,
         started,
         MetaExtras::default(),
+    ))
+}
+
+async fn domains_audit_handler(
+    State(state): State<ApiState>,
+    query: Result<Query<DomainsAuditQuery>, QueryRejection>,
+) -> ApiResult<DomainsAuditPayload> {
+    let started = Instant::now();
+    let query = parse_query(query, "domains.audit", started)?;
+    let runtime = open_read_runtime(&state, "domains.audit", started)?;
+    let domains = audit_domains(
+        runtime.connection(),
+        runtime.config(),
+        &DomainAuditOptions {
+            from: query.from,
+            to: query.to,
+            group: query.group,
+            limit: query.limit,
+            min_amount_minor: query.min_amount,
+        },
+    )
+    .map_err(|error| ApiError::from_fin_error("domains.audit", error, started))?;
+    let unknown_count = domains
+        .iter()
+        .find(|row| row.domain == fin_sdk::UNKNOWN_DOMAIN_ID)
+        .map(|row| row.transaction_count)
+        .unwrap_or(0);
+    let count = domains.len();
+
+    Ok(success(
+        "domains.audit",
+        DomainsAuditPayload {
+            domains,
+            unknown_count,
+        },
+        started,
+        MetaExtras {
+            count: Some(count),
+            ..MetaExtras::default()
+        },
     ))
 }
 
@@ -1104,6 +1194,7 @@ async fn view_transactions_handler(
         from: query.from.clone(),
         to: query.to.clone(),
         search: query.search.clone(),
+        domain_id: query.domain.as_deref().map(normalize_domain_id),
         limit: query.limit,
         sort_field: query.sort_field,
         sort_direction: query.sort_direction,
@@ -1393,6 +1484,61 @@ async fn report_reserves_handler(
             series,
             latest,
         },
+        started,
+        MetaExtras {
+            count: Some(count),
+            ..MetaExtras::default()
+        },
+    ))
+}
+
+async fn report_domains_handler(
+    State(state): State<ApiState>,
+    query: Result<Query<ReportDomainsQuery>, QueryRejection>,
+) -> ApiResult<DomainReport> {
+    let started = Instant::now();
+    let query = parse_query(query, "report.domains", started)?;
+    let runtime = open_read_runtime(&state, "report.domains", started)?;
+    let groups = query
+        .include
+        .as_deref()
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .collect::<Vec<_>>();
+    let ownership_mode = query
+        .ownership_mode
+        .as_deref()
+        .unwrap_or("gross")
+        .parse::<OwnershipMode>()
+        .map_err(|message| {
+            ApiError::bad_request(
+                "report.domains",
+                "INVALID_OWNERSHIP_MODE",
+                message,
+                "Use ownershipMode=gross or ownershipMode=user-share.",
+                started,
+            )
+        })?;
+    let report = report_domains(
+        runtime.connection(),
+        runtime.config(),
+        &DomainReportOptions {
+            groups,
+            ownership_mode,
+            months: query.months,
+            from: query.from,
+            to: query.to,
+        },
+    )
+    .map_err(|error| ApiError::from_fin_error("report.domains", error, started))?;
+    let count = report.domains.len();
+
+    Ok(success(
+        "report.domains",
+        report,
         started,
         MetaExtras {
             count: Some(count),

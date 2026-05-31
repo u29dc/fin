@@ -45,9 +45,11 @@
 
 	const availableGroups = $derived(pageData.availableGroups as GroupId[]);
 	const groupMetadata = $derived(pageData.groupMetadata);
+	const availableDomains = $derived(pageData.availableDomains);
 	const connection = $derived(pageData.connection);
 
 	let currentGroup = $state<GroupId>("personal");
+	let currentDomain = $state("");
 	let currentSort = $state<TransactionsSortColumn>("postedAt");
 	let currentDir = $state<TransactionsSortDirection>("desc");
 	let selectedPostingId = $state<string | null>(null);
@@ -95,6 +97,7 @@
 			return;
 		}
 		currentGroup = pageData.initialGroup;
+		currentDomain = pageData.initialDomain;
 		currentSort = pageData.initialSort;
 		currentDir = pageData.initialDir;
 		selectedPostingId = pageData.selectedPostingId;
@@ -108,7 +111,7 @@
 		if (!didInitializeState) {
 			return;
 		}
-		void loadList(currentGroup, currentSort, currentDir);
+		void loadList(currentGroup, currentDomain, currentSort, currentDir);
 	});
 
 	$effect(() => {
@@ -164,6 +167,13 @@
 		selectedTransaction = null;
 	}
 
+	function handleDomainChange(event: Event) {
+		const target = event.currentTarget as HTMLSelectElement;
+		currentDomain = target.value;
+		selectedPostingId = null;
+		selectedTransaction = null;
+	}
+
 	function handleSort(nextSort: TransactionsSortColumn) {
 		const nextDirection: TransactionsSortDirection =
 			currentSort === nextSort
@@ -187,6 +197,11 @@
 	function syncUrl() {
 		const url = new URL(window.location.href);
 		url.searchParams.set("group", currentGroup);
+		if (currentDomain) {
+			url.searchParams.set("domain", currentDomain);
+		} else {
+			url.searchParams.delete("domain");
+		}
 		url.searchParams.set("sort", currentSort);
 		url.searchParams.set("dir", currentDir);
 		url.searchParams.delete("search");
@@ -198,8 +213,13 @@
 		window.history.replaceState(window.history.state, "", url);
 	}
 
-	async function loadList(group: GroupId, sort: TransactionsSortColumn, dir: TransactionsSortDirection) {
-		const cacheKey = buildListCacheKey(group, sort, dir);
+	async function loadList(
+		group: GroupId,
+		domain: string,
+		sort: TransactionsSortColumn,
+		dir: TransactionsSortDirection,
+	) {
+		const cacheKey = buildListCacheKey(group, domain, sort, dir);
 		const cached = listCache.get(cacheKey);
 		if (cached) {
 			listState = cached;
@@ -221,6 +241,9 @@
 		try {
 			const url = new URL("/api/transactions", window.location.origin);
 			url.searchParams.set("group", group);
+			if (domain) {
+				url.searchParams.set("domain", domain);
+			}
 			url.searchParams.set("sort", sort);
 			url.searchParams.set("dir", dir);
 
@@ -297,8 +320,8 @@
 		}
 	}
 
-	function buildListCacheKey(group: GroupId, sort: TransactionsSortColumn, dir: TransactionsSortDirection): string {
-		return `${group}:${sort}:${dir}`;
+	function buildListCacheKey(group: GroupId, domain: string, sort: TransactionsSortColumn, dir: TransactionsSortDirection): string {
+		return `${group}:${domain || "ALL"}:${sort}:${dir}`;
 	}
 
 	function formatMoney(minor: number, currency = "GBP"): string {
@@ -350,6 +373,7 @@
 		}
 		return [
 			{ label: "Posted", value: formatDateTime(detail.postedAt) },
+			{ label: "Domain", value: detail.domain },
 			{ label: "Account", value: detail.chartAccountId },
 			{ label: "Counterparty", value: detail.counterparty ?? "—" },
 			{ label: "Source file", value: detail.sourceFile ?? "—" },
@@ -389,7 +413,21 @@
 						<div class="text-2xs uppercase tracking-widest text-muted">{fetchStatusLabel}</div>
 					</div>
 
-					<div class="flex items-center gap-2 text-2xs uppercase tracking-widest text-muted">
+					<div class="flex flex-wrap items-center gap-2 text-2xs uppercase tracking-widest text-muted">
+						<label class="flex items-center gap-1.5">
+							<span>Domain</span>
+							<select
+								class="min-h-[32px] border border-border-subtle bg-bg px-2 text-2xs uppercase tracking-widest text-text"
+								value={currentDomain}
+								onchange={handleDomainChange}
+								aria-label="Filter transactions by domain"
+							>
+								<option value="">ALL</option>
+								{#each availableDomains as domain}
+									<option value={domain.id}>{domain.id}</option>
+								{/each}
+							</select>
+						</label>
 						{#if listRefreshing}
 							<span class="text-pending">Updating</span>
 						{/if}
@@ -400,8 +438,19 @@
 				</header>
 
 			<div class="border-b border-border bg-panel">
-				<div class="hidden md:grid md:grid-cols-[118px_minmax(0,1.75fr)_minmax(0,1.15fr)_132px] md:gap-3 md:px-2.5">
-					{#each SORT_COLUMNS as column}
+				<div class="hidden md:grid md:grid-cols-[118px_minmax(84px,0.5fr)_minmax(0,1.55fr)_minmax(0,1.1fr)_132px] md:gap-3 md:px-2.5">
+					<button
+						type="button"
+						class="min-h-[38px] min-w-0 text-left text-2xs uppercase tracking-widest text-muted font-normal cursor-pointer hover:text-text transition-colors bg-transparent border-0 appearance-none"
+						onclick={() => handleSort("postedAt")}
+					>
+						Date
+						{#if getSortArrow("postedAt")}
+							<span class="ml-1">{getSortArrow("postedAt")}</span>
+						{/if}
+					</button>
+					<div class="min-h-[38px] flex items-center text-2xs uppercase tracking-widest text-muted">Domain</div>
+					{#each SORT_COLUMNS.filter((column) => column.id !== "postedAt") as column}
 						<button
 							type="button"
 							class={`min-h-[38px] min-w-0 text-2xs uppercase tracking-widest text-muted font-normal cursor-pointer hover:text-text transition-colors bg-transparent border-0 appearance-none ${
@@ -422,7 +471,8 @@
 				{#if listLoading && listState.loadedCount === 0}
 					<div class="divide-y divide-border-subtle">
 						{#each Array.from({ length: 10 }) as _, index (`skeleton-${index}`)}
-							<div class="px-2.5 py-2.5 grid md:grid-cols-[118px_minmax(0,1.75fr)_minmax(0,1.15fr)_132px] gap-3 animate-pulse">
+							<div class="px-2.5 py-2.5 grid md:grid-cols-[118px_minmax(84px,0.5fr)_minmax(0,1.55fr)_minmax(0,1.1fr)_132px] gap-3 animate-pulse">
+								<div class="h-3 bg-border-subtle/70"></div>
 								<div class="h-3 bg-border-subtle/70"></div>
 								<div class="h-3 bg-border-subtle/70"></div>
 								<div class="h-3 bg-border-subtle/50"></div>
@@ -456,7 +506,7 @@
 									<div class="min-w-0 flex-1">
 										<div class="text-sm leading-snug truncate">{item.cleanDescription}</div>
 										<div class="text-2xs uppercase tracking-widest text-muted truncate mt-1">
-											{formatDate(item.postedDate)} · {getPairLabel(item)}
+											{formatDate(item.postedDate)} · {item.domain} · {getPairLabel(item)}
 										</div>
 									</div>
 									<div
@@ -468,8 +518,13 @@
 									</div>
 								</div>
 
-								<div class="hidden md:grid md:grid-cols-[118px_minmax(0,1.75fr)_minmax(0,1.15fr)_132px] md:items-center md:gap-3">
+								<div class="hidden md:grid md:grid-cols-[118px_minmax(84px,0.5fr)_minmax(0,1.55fr)_minmax(0,1.1fr)_132px] md:items-center md:gap-3">
 									<div class="text-2xs text-muted tabular-nums whitespace-nowrap">{formatDate(item.postedDate)}</div>
+									<div class="min-w-0">
+										<span class="inline-flex max-w-full border border-border-subtle px-1.5 py-0.5 text-2xs uppercase tracking-widest text-muted truncate">
+											{item.domain}
+										</span>
+									</div>
 									<div class="min-w-0 text-sm truncate">{item.cleanDescription}</div>
 									<div class="min-w-0 text-sm text-muted truncate">{getPairLabel(item)}</div>
 									<div
@@ -524,8 +579,9 @@
 									{formatMoney(selectedTransaction.amountMinor, selectedTransaction.currency)}
 								</div>
 							</div>
-							<div class="text-2xs uppercase tracking-widest text-muted">
-								{selectedTransaction.isTransfer ? "Transfer" : "Ledger transaction"}
+							<div class="flex flex-wrap items-center gap-2 text-2xs uppercase tracking-widest text-muted">
+								<span>{selectedTransaction.isTransfer ? "Transfer" : "Ledger transaction"}</span>
+								<span class="border border-border-subtle px-1.5 py-0.5 text-text">{selectedTransaction.domain}</span>
 							</div>
 						</div>
 

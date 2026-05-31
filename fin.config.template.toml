@@ -93,6 +93,28 @@ default_mode = "conservative"
 default_mode = "conservative"
 
 # =============================================================================
+# DOMAINS
+# Optional high-level transaction domain catalog.
+# Omit this section to use the built-in defaults:
+# REVENUE, INCOME, HOUSEHOLD, OPERATIONS, TAX, SAVING, HEALTH, TRAVEL,
+# PERSONAL, UNKNOWN.
+#
+# If you define any [[domains]], the configured set replaces the defaults.
+# IDs must be uppercase A-Z, digits, or underscores. UNKNOWN is reserved and
+# available as the fallback even when omitted from custom config.
+# =============================================================================
+
+# [[domains]]
+# id = "HOUSEHOLD"
+# label = "Household"
+# description = "Groceries, rent, utilities, home goods, and shared living costs."
+
+# [[domains]]
+# id = "OPERATIONS"
+# label = "Operations"
+# description = "Business software, services, subscriptions, and operating costs."
+
+# =============================================================================
 # GROUPS
 # =============================================================================
 

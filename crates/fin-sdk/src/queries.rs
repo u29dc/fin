@@ -22,6 +22,8 @@ pub struct AccountBalanceRow {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransactionRow {
     pub id: String,
+    #[serde(rename = "domain")]
+    pub domain_id: String,
     pub chart_account_id: String,
     pub pair_account_id: String,
     pub posted_at: String,
@@ -109,6 +111,7 @@ pub struct TransactionQueryOptions {
     pub from: Option<String>,
     pub to: Option<String>,
     pub search: Option<String>,
+    pub domain_id: Option<String>,
     pub limit: usize,
 }
 
@@ -320,6 +323,7 @@ pub fn view_transactions(
             from: options.from.clone(),
             to: options.to.clone(),
             search: options.search.clone(),
+            domain_id: options.domain_id.clone(),
             limit: options.limit,
             sort_field: TransactionSortField::PostedAt,
             sort_direction: SortDirection::Desc,
@@ -333,6 +337,7 @@ pub fn view_transactions(
         .into_iter()
         .map(|row| TransactionRow {
             id: row.journal_entry_id,
+            domain_id: row.domain_id,
             chart_account_id: row.chart_account_id,
             pair_account_id: row.pair_account_ids.join(","),
             posted_at: row.posted_at,

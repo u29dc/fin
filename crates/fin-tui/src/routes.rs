@@ -6,16 +6,18 @@ pub enum Route {
     Overview,
     Categories,
     Reports,
+    Domains,
 }
 
 impl Route {
-    pub const ALL: [Route; 6] = [
+    pub const ALL: [Route; 7] = [
         Route::Summary,
         Route::Transactions,
         Route::Cashflow,
         Route::Overview,
         Route::Categories,
         Route::Reports,
+        Route::Domains,
     ];
 
     pub const fn label(self) -> &'static str {
@@ -26,6 +28,7 @@ impl Route {
             Route::Overview => "Overview",
             Route::Categories => "Categories",
             Route::Reports => "Reports",
+            Route::Domains => "Domains",
         }
     }
 
@@ -37,6 +40,7 @@ impl Route {
             Route::Overview => "overview",
             Route::Categories => "categories",
             Route::Reports => "reports",
+            Route::Domains => "domains",
         }
     }
 }

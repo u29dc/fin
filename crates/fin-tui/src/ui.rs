@@ -178,7 +178,7 @@ fn footer_hint_spans(app: &App) -> Vec<Span<'static>> {
         hint_meta("focus ", app),
         hint_key("left/right ", app),
         hint_meta("tabs ", app),
-        hint_key("1-6 ", app),
+        hint_key("1-7 ", app),
         hint_meta("routes ", app),
         hint_key("cmd/ctrl+p ", app),
         hint_meta("palette ", app),
@@ -208,6 +208,12 @@ fn footer_hint_spans(app: &App) -> Vec<Span<'static>> {
         (false, Route::Summary | Route::Cashflow | Route::Categories | Route::Reports) => {
             spans.push(hint_key("palette ", app));
             spans.push(hint_meta("group/sort/scope ", app));
+        }
+        (false, Route::Domains) => {
+            spans.push(hint_key("up/down ", app));
+            spans.push(hint_meta("domains ", app));
+            spans.push(hint_key("palette ", app));
+            spans.push(hint_meta("navigate ", app));
         }
     }
 

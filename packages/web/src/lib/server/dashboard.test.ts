@@ -43,6 +43,15 @@ function createMockClient(overrides: Partial<FinApiClient>): FinApiClient {
 		viewTransactionDetail: async () => {
 			throw new Error("viewTransactionDetail not implemented");
 		},
+		domainsAudit: async () => ({ domains: [], unknownCount: 0 }),
+		reportDomains: async () => ({
+			fromDate: "2026-03-01",
+			toDate: "2026-03-31",
+			groups: [],
+			ownershipMode: "gross",
+			domains: [],
+			monthlySeries: [],
+		}),
 		reportSummary: async () => ({
 			generated_at: "now",
 			period_months: 12,
@@ -168,6 +177,7 @@ describe("loadDashboardPageData", () => {
 				],
 				business: [{ id: "Assets:Business:Monzo", label: "Business Monzo", provider: "monzo" }],
 			},
+			domains: [],
 			financial: {
 				investment_projection_annual_returns: { low: 0.04, mid: 0.06, high: 0.08 },
 			},

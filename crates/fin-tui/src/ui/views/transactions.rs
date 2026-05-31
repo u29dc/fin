@@ -171,6 +171,7 @@ fn render_transactions_table(
 
     let header = Row::new(vec![
         Cell::from(Span::styled("date", app.theme.section_heading)),
+        Cell::from(Span::styled("domain", app.theme.section_heading)),
         Cell::from(Span::styled("from", app.theme.section_heading)),
         Cell::from(Span::styled("to", app.theme.section_heading)),
         Cell::from(Span::styled("amount", app.theme.section_heading)),
@@ -193,6 +194,7 @@ fn render_transactions_table(
             };
             Row::new(vec![
                 Cell::from(truncate_text(&row.posted_at, 10)),
+                Cell::from(truncate_text(&row.domain, 10)),
                 Cell::from(truncate_text(&row.from_account, 16)),
                 Cell::from(truncate_text(&row.to_account, 16)),
                 Cell::from(signed_minor(row.amount_minor)),
@@ -210,6 +212,7 @@ fn render_transactions_table(
         rows,
         [
             Constraint::Length(10),
+            Constraint::Length(11),
             Constraint::Length(17),
             Constraint::Length(17),
             Constraint::Length(12),
@@ -250,6 +253,8 @@ fn render_transaction_detail(
                 signed_minor(selected.amount_minor),
                 signed_minor_style(selected.amount_minor, app),
             ),
+            Span::styled(" | domain ", app.theme.section_heading),
+            Span::styled(selected.domain.clone(), app.theme.body),
             Span::styled(" | counterparty ", app.theme.section_heading),
             Span::styled(
                 fallback_text(selected.counterparty.as_str(), "n/a"),
@@ -316,6 +321,8 @@ fn detail_lines(detail: &TransactionDetailPanel, app: &App) -> Vec<Line<'static>
         Line::from(vec![
             Span::styled("transfer ", app.theme.section_heading),
             Span::styled(yes_no(detail.is_transfer), app.theme.body),
+            Span::styled(" | domain ", app.theme.section_heading),
+            Span::styled(detail.domain.clone(), app.theme.body),
         ]),
         Line::from(vec![
             Span::styled("posting ", app.theme.section_heading),

@@ -26,6 +26,7 @@
         "outputFields": [
           "groups",
           "accounts",
+          "domains",
           "financial",
           "reserves",
           "configPath"
@@ -51,6 +52,92 @@
         "parameters": [],
         "rateLimit": null,
         "readOnly": true,
+        "supportsJson": true
+      },
+      {
+        "category": "domains",
+        "command": "fin domains audit",
+        "description": "Summarize transaction domain coverage and unresolved rows",
+        "example": "fin domains audit --limit=50",
+        "idempotent": true,
+        "interactiveOnly": false,
+        "name": "domains.audit",
+        "outputFields": [
+          "domains",
+          "unknownCount"
+        ],
+        "parameters": [
+          {
+            "description": "Start date YYYY-MM-DD",
+            "name": "--from",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "End date YYYY-MM-DD",
+            "name": "--to",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "Filter group id",
+            "name": "--group",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "Maximum domain rows",
+            "name": "--limit",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "Minimum absolute amount in minor units",
+            "name": "--min-amount",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "rateLimit": null,
+        "readOnly": true,
+        "supportsJson": true
+      },
+      {
+        "category": "domains",
+        "command": "fin domains set",
+        "description": "Set one journal entry domain",
+        "example": "fin domains set <id> --domain=HOUSEHOLD --dry-run",
+        "idempotent": false,
+        "interactiveOnly": false,
+        "name": "domains.set",
+        "outputFields": [
+          "journalEntryId",
+          "previousDomain",
+          "domain",
+          "dryRun"
+        ],
+        "parameters": [
+          {
+            "description": "Journal entry id",
+            "name": "<id>",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Domain id such as HOUSEHOLD",
+            "name": "--domain",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Preview only",
+            "name": "--dry-run",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "rateLimit": null,
+        "readOnly": false,
         "supportsJson": true
       },
       {
@@ -344,6 +431,58 @@
       },
       {
         "category": "report",
+        "command": "fin report domains",
+        "description": "High-level semantic domain report across selected groups",
+        "example": "fin report domains --include=business,personal,joint --months=12",
+        "idempotent": true,
+        "interactiveOnly": false,
+        "name": "report.domains",
+        "outputFields": [
+          "fromDate",
+          "toDate",
+          "groups",
+          "ownershipMode",
+          "domains",
+          "monthlySeries"
+        ],
+        "parameters": [
+          {
+            "description": "Groups csv; defaults to all configured groups",
+            "name": "--include",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "Months window",
+            "name": "--months",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "Start date YYYY-MM-DD",
+            "name": "--from",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "End date YYYY-MM-DD",
+            "name": "--to",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "gross|user-share",
+            "name": "--ownership-mode",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "rateLimit": null,
+        "readOnly": true,
+        "supportsJson": true
+      },
+      {
+        "category": "report",
         "command": "fin report health",
         "description": "Financial health series",
         "example": "fin report health --group=personal",
@@ -580,39 +719,6 @@
       },
       {
         "category": "rules",
-        "command": "fin rules migrate-ts",
-        "description": "Migrate legacy TypeScript rules to JSON",
-        "example": "fin rules migrate-ts",
-        "idempotent": false,
-        "interactiveOnly": false,
-        "name": "rules.migrate_ts",
-        "outputFields": [
-          "sourcePath",
-          "targetPath",
-          "ruleCount",
-          "warnOnUnmapped",
-          "fallbackToRaw"
-        ],
-        "parameters": [
-          {
-            "description": "Source fin.rules.ts path",
-            "name": "--source",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Target fin.rules.json path",
-            "name": "--target",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
-        "readOnly": false,
-        "supportsJson": true
-      },
-      {
-        "category": "rules",
         "command": "fin rules show",
         "description": "Show merged rules metadata",
         "example": "fin rules show",
@@ -623,6 +729,7 @@
           "rulesPath",
           "externalLoaded",
           "ruleCount",
+          "domainRuleCount",
           "warnOnUnmapped",
           "fallbackToRaw"
         ],
@@ -651,7 +758,8 @@
           "errors",
           "rulesPath",
           "externalLoaded",
-          "ruleCount"
+          "ruleCount",
+          "domainRuleCount"
         ],
         "parameters": [
           {
@@ -961,6 +1069,12 @@
             "type": "string"
           },
           {
+            "description": "Filter uppercase domain id",
+            "name": "--domain",
+            "required": false,
+            "type": "string"
+          },
+          {
             "description": "Description search",
             "name": "--search",
             "required": false,
@@ -1013,7 +1127,7 @@
     "version": "0.1.0"
   },
   "meta": {
-    "count": 27,
+    "count": 29,
     "elapsed": 0,
     "tool": "tools"
   },

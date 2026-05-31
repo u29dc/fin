@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::config::loader::{LoadedConfig, resolve_relative_to_fin_home};
 use crate::config::paths::resolve_fin_paths;
+use crate::domains::validate_rule_domains;
 use crate::error::{FinError, Result};
 use crate::rules::model::{
     NameMappingConfig, default_name_mapping_config, merge_rule_overrides, parse_json_rules,
@@ -102,6 +103,19 @@ pub fn load_rules(
         message: error.to_string(),
     })?;
     let merged = merge_rule_overrides(&base, overrides);
+    if let Some(loaded) = loaded_config {
+        let domains = loaded
+            .config
+            .resolved_domains()
+            .map_err(|error| FinError::RulesInvalid {
+                path: path.clone(),
+                message: error.to_string(),
+            })?;
+        validate_rule_domains(&merged, &domains).map_err(|error| FinError::RulesInvalid {
+            path: path.clone(),
+            message: error.to_string(),
+        })?;
+    }
 
     Ok(LoadedRules {
         resolved_path: path,
@@ -117,6 +131,7 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{load_rules, resolve_rules_path_with};
+    use crate::config::{LoadedConfig, parse_fin_config};
     use crate::rules::model::default_name_mapping_config;
 
     #[test]
@@ -178,6 +193,61 @@ mod tests {
         assert!(loaded.external_loaded);
         assert!(!loaded.config.warn_on_unmapped);
         assert_eq!(loaded.config.rules[0].target, "Uber");
+    }
+
+    #[test]
+    fn load_rules_rejects_domains_not_present_in_config() {
+        let temp = tempdir().expect("tempdir");
+        let rules_path = temp.path().join("fin.rules.json");
+        std::fs::write(
+            &rules_path,
+            r#"
+{
+  "rules": [
+    {
+      "patterns": ["UBER"],
+      "target": "Uber",
+      "category": "Expenses:Travel",
+      "domain": "HOUSEHOLD"
+    }
+  ]
+}
+"#,
+        )
+        .expect("write rules");
+        let config = parse_fin_config(
+            r#"
+[financial]
+
+[[domains]]
+id = "OPS"
+label = "Ops"
+description = "Operating costs"
+
+[[accounts]]
+id = "Assets:Business:Wise"
+group = "business"
+type = "asset"
+provider = "wise"
+
+[[banks]]
+name = "wise"
+[banks.columns]
+date = "Date"
+description = "Description"
+amount = "Amount"
+"#,
+        )
+        .expect("config");
+        let loaded_config = LoadedConfig {
+            path: temp.path().join("data/fin.config.toml"),
+            config,
+        };
+
+        let error = load_rules(Some(&rules_path), Some(&loaded_config), None)
+            .expect_err("invalid configured domain should fail");
+
+        assert!(error.to_string().contains("unknown domain: HOUSEHOLD"));
     }
 
     #[test]

@@ -7,11 +7,11 @@ pub struct MigrationMetadata {
     pub notes: &'static str,
 }
 
-pub const SCHEMA_VERSION: i32 = 6;
+pub const SCHEMA_VERSION: i32 = 7;
 
 pub const REQUIRED_TABLES: [&str; 3] = ["chart_of_accounts", "journal_entries", "postings"];
 
-pub const MIGRATION_METADATA: [MigrationMetadata; 6] = [
+pub const MIGRATION_METADATA: [MigrationMetadata; 7] = [
     MigrationMetadata {
         from_version: 0,
         to_version: 1,
@@ -54,6 +54,13 @@ pub const MIGRATION_METADATA: [MigrationMetadata; 6] = [
         parity_source: "main:perf-003",
         notes: "Add composite indexes for scoped transaction paging and ordering.",
     },
+    MigrationMetadata {
+        from_version: 6,
+        to_version: 7,
+        name: "transaction-domains",
+        parity_source: "main:transaction-domains",
+        notes: "Add semantic domain grouping to journal entries.",
+    },
 ];
 
 pub const SCHEMA_SQL: &str = r#"
@@ -73,6 +80,7 @@ CREATE TABLE IF NOT EXISTS journal_entries (
     posted_at TEXT NOT NULL,
     posted_date TEXT NOT NULL,
     is_transfer INTEGER NOT NULL DEFAULT 0,
+    domain_id TEXT NOT NULL DEFAULT 'UNKNOWN',
     description TEXT NOT NULL,
     raw_description TEXT,
     clean_description TEXT,
@@ -102,6 +110,8 @@ CREATE INDEX IF NOT EXISTS idx_postings_account_journal_entry_id ON postings(acc
 CREATE INDEX IF NOT EXISTS idx_journal_entries_posted ON journal_entries(posted_at);
 CREATE INDEX IF NOT EXISTS idx_journal_entries_posted_id ON journal_entries(posted_at, id);
 CREATE INDEX IF NOT EXISTS idx_journal_entries_posted_date ON journal_entries(posted_date);
+CREATE INDEX IF NOT EXISTS idx_journal_entries_domain ON journal_entries(domain_id);
+CREATE INDEX IF NOT EXISTS idx_journal_entries_posted_date_domain ON journal_entries(posted_date, domain_id);
 CREATE INDEX IF NOT EXISTS idx_journal_entries_is_transfer_posted ON journal_entries(is_transfer, posted_at);
 CREATE INDEX IF NOT EXISTS idx_journal_entries_source_file ON journal_entries(source_file);
 CREATE INDEX IF NOT EXISTS idx_chart_of_accounts_type ON chart_of_accounts(account_type);

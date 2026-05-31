@@ -6,6 +6,8 @@ import {
 	type ConfigShowData,
 	type DashboardBalanceData,
 	type DashboardProjectionData,
+	type DomainsAuditData,
+	type DomainReport,
 	type FinApiClient,
 	type ShellState,
 	type ViewAccountsData,
@@ -15,6 +17,7 @@ import { type ConnectionState, type GroupId, type GroupMeta } from "$lib/server/
 const DAY_MS = 86_400_000;
 const SERIES_LIMIT = 10_000;
 const PROJECTION_MONTHS = 24;
+const DOMAIN_REPORT_MONTHS = 12;
 const TOTAL_SERIES_ID = "__all_assets__";
 
 export type OverviewChartAccount = {
@@ -75,6 +78,8 @@ export type OverviewPageData = {
 	totalBalanceSeries: BalancePoint[];
 	accountBalanceSeries: Record<string, BalancePoint[]>;
 	projection: OverviewProjection | null;
+	domainReport: DomainReport | null;
+	domainAudit: DomainsAuditData | null;
 	totalSeriesId: string;
 };
 
@@ -89,7 +94,7 @@ export async function loadOverviewPageData(options?: {
 		return base;
 	}
 
-	const [accountsResult, totalBalanceResult, projectionResult] = await Promise.all([
+	const [accountsResult, totalBalanceResult, projectionResult, domainReportResult, domainAuditResult] = await Promise.all([
 		safeFetch(() => client.viewAccounts()),
 		safeFetch(() => client.dashboardBalances({ limit: SERIES_LIMIT })),
 		safeFetch(() =>
@@ -99,6 +104,8 @@ export async function loadOverviewPageData(options?: {
 				months: PROJECTION_MONTHS,
 			}),
 		),
+		safeFetch(() => client.reportDomains({ months: DOMAIN_REPORT_MONTHS, ownershipMode: "gross" })),
+		safeFetch(() => client.domainsAudit({ limit: 10 })),
 	]);
 
 	const chartAccounts = selectChartAccounts(shell, accountsResult);
@@ -120,9 +127,11 @@ export async function loadOverviewPageData(options?: {
 			Object.entries(accountBalanceSeries).filter(([accountId, series]) => {
 				return visibleAccountIds.has(accountId) && series.length > 0;
 			}),
-		),
-		projection: mapProjection(projectionResult),
-	};
+			),
+			projection: mapProjection(projectionResult),
+			domainReport: domainReportResult,
+			domainAudit: domainAuditResult,
+		};
 }
 
 async function safeFetch<T>(fetcher: () => Promise<T>): Promise<T | null> {
@@ -178,6 +187,8 @@ function createEmptyOverview(shell: ShellState): OverviewPageData {
 		totalBalanceSeries: [],
 		accountBalanceSeries: {},
 		projection: null,
+		domainReport: null,
+		domainAudit: null,
 		totalSeriesId: TOTAL_SERIES_ID,
 	};
 }

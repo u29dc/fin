@@ -6,6 +6,7 @@ export type TransactionsSortDirection = "asc" | "desc";
 export type TransactionListItem = {
 	postingId: string;
 	journalEntryId: string;
+	domain: string;
 	chartAccountId: string;
 	pairAccountIds: string[];
 	postedAt: string;
@@ -39,6 +40,7 @@ export type TransactionDetail = {
 	counterparty: string | null;
 	sourceFile: string | null;
 	isTransfer: boolean;
+	domain: string;
 	pairPostings: TransactionDetailPosting[];
 };
 
@@ -71,6 +73,7 @@ function buildTransactionHaystack(item: TransactionListItem): string {
 		item.cleanDescription,
 		item.rawDescription,
 		item.counterparty ?? "",
+		item.domain,
 		item.chartAccountId,
 		item.pairAccountIds.join(" "),
 		item.postedDate,

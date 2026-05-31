@@ -4,6 +4,7 @@ use rusqlite::{Connection, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::config::FinConfig;
+use crate::domains::normalize_domain_id;
 use crate::error::{FinError, Result};
 
 const DEFAULT_PAGE_LIMIT: usize = 50;
@@ -47,6 +48,8 @@ pub struct TransactionCursor {
 pub struct TransactionListRow {
     pub posting_id: String,
     pub journal_entry_id: String,
+    #[serde(rename = "domain")]
+    pub domain_id: String,
     pub chart_account_id: String,
     pub pair_account_ids: Vec<String>,
     pub posted_at: String,
@@ -82,6 +85,8 @@ pub struct TransactionDetail {
     pub counterparty: Option<String>,
     pub source_file: Option<String>,
     pub is_transfer: bool,
+    #[serde(rename = "domain")]
+    pub domain_id: String,
     pub pair_postings: Vec<TransactionCounterpartyPosting>,
 }
 
@@ -100,6 +105,7 @@ pub struct TransactionPageQuery {
     pub from: Option<String>,
     pub to: Option<String>,
     pub search: Option<String>,
+    pub domain_id: Option<String>,
     pub limit: usize,
     pub sort_field: TransactionSortField,
     pub sort_direction: SortDirection,
@@ -114,6 +120,7 @@ impl Default for TransactionPageQuery {
             from: None,
             to: None,
             search: None,
+            domain_id: None,
             limit: DEFAULT_PAGE_LIMIT,
             sort_field: TransactionSortField::PostedAt,
             sort_direction: SortDirection::Desc,
@@ -126,6 +133,7 @@ impl Default for TransactionPageQuery {
 struct BaseTransactionRow {
     posting_id: String,
     journal_entry_id: String,
+    domain_id: String,
     chart_account_id: String,
     posted_at: String,
     posted_date: String,
@@ -173,7 +181,7 @@ pub(crate) fn query_transactions_page_for_accounts(
     let mut params = plan.params.clone();
     params.push((limit + 1).to_string());
     let sql = format!(
-        "SELECT p.id,\n                je.id,\n                p.account_id,\n                je.posted_at,\n                je.posted_date,\n                p.amount_minor,\n                p.currency,\n                COALESCE(je.raw_description, je.description),\n                COALESCE(je.clean_description, je.description),\n                je.counterparty\n         {items_from_sql}\n         {where_sql}\n         ORDER BY {order_by}\n         LIMIT ?",
+        "SELECT p.id,\n                je.id,\n                je.domain_id,\n                p.account_id,\n                je.posted_at,\n                je.posted_date,\n                p.amount_minor,\n                p.currency,\n                COALESCE(je.raw_description, je.description),\n                COALESCE(je.clean_description, je.description),\n                je.counterparty\n         {items_from_sql}\n         {where_sql}\n         ORDER BY {order_by}\n         LIMIT ?",
         items_from_sql = plan.items_from_sql,
         where_sql = plan.where_sql,
     );
@@ -183,14 +191,15 @@ pub(crate) fn query_transactions_page_for_accounts(
         Ok(BaseTransactionRow {
             posting_id: row.get(0)?,
             journal_entry_id: row.get(1)?,
-            chart_account_id: row.get(2)?,
-            posted_at: row.get(3)?,
-            posted_date: row.get(4)?,
-            amount_minor: row.get(5)?,
-            currency: row.get(6)?,
-            raw_description: row.get(7)?,
-            clean_description: row.get(8)?,
-            counterparty: row.get(9)?,
+            domain_id: row.get(2)?,
+            chart_account_id: row.get(3)?,
+            posted_at: row.get(4)?,
+            posted_date: row.get(5)?,
+            amount_minor: row.get(6)?,
+            currency: row.get(7)?,
+            raw_description: row.get(8)?,
+            clean_description: row.get(9)?,
+            counterparty: row.get(10)?,
         })
     })?;
 
@@ -210,6 +219,7 @@ pub(crate) fn query_transactions_page_for_accounts(
         .map(|row| TransactionListRow {
             posting_id: row.posting_id.clone(),
             journal_entry_id: row.journal_entry_id.clone(),
+            domain_id: row.domain_id.clone(),
             chart_account_id: row.chart_account_id.clone(),
             pair_account_ids: pair_accounts
                 .get(&row.posting_id)
@@ -241,7 +251,7 @@ pub fn load_transaction_detail(
     connection: &Connection,
     posting_id: &str,
 ) -> Result<Option<TransactionDetail>> {
-    let sql = "SELECT p.id,\n                      je.id,\n                      p.account_id,\n                      je.posted_at,\n                      je.posted_date,\n                      p.amount_minor,\n                      p.currency,\n                      je.description,\n                      je.raw_description,\n                      je.clean_description,\n                      je.counterparty,\n                      je.source_file,\n                      je.is_transfer\n               FROM postings p\n               JOIN journal_entries je ON p.journal_entry_id = je.id\n               WHERE p.id = ?";
+    let sql = "SELECT p.id,\n                      je.id,\n                      p.account_id,\n                      je.posted_at,\n                      je.posted_date,\n                      p.amount_minor,\n                      p.currency,\n                      je.description,\n                      je.raw_description,\n                      je.clean_description,\n                      je.counterparty,\n                      je.source_file,\n                      je.is_transfer,\n                      je.domain_id\n               FROM postings p\n               JOIN journal_entries je ON p.journal_entry_id = je.id\n               WHERE p.id = ?";
     let mut statement = connection.prepare(sql)?;
     let mut rows = statement.query([posting_id])?;
     let Some(row) = rows.next()? else {
@@ -262,6 +272,7 @@ pub fn load_transaction_detail(
         counterparty: row.get(10)?,
         source_file: row.get(11)?,
         is_transfer: row.get::<usize, i64>(12)? == 1,
+        domain_id: row.get(13)?,
         pair_postings: load_pair_postings(connection, posting_id)?,
     };
     Ok(Some(detail))
@@ -402,6 +413,15 @@ fn build_transaction_sql_plan(
         for _ in 0..5 {
             params.push(pattern.clone());
         }
+    }
+    if let Some(domain_id) = query
+        .domain_id
+        .as_deref()
+        .map(normalize_domain_id)
+        .filter(|value| !value.is_empty())
+    {
+        clauses.push("je.domain_id = ?".to_owned());
+        params.push(domain_id);
     }
 
     if let Some(cursor) = &query.after {
@@ -743,6 +763,55 @@ mod tests {
             ];
             haystacks.iter().any(|value| value.contains("rent"))
         }));
+    }
+
+    #[test]
+    fn filters_transactions_by_domain() {
+        let temp = tempdir().expect("tempdir");
+        let fixture = materialize_fixture_home(temp.path(), &FixtureBuildOptions::default())
+            .expect("materialize fixture");
+        let runtime = RuntimeContext::open(RuntimeContextOptions {
+            config_path: Some(fixture.paths.config_path),
+            db_path: Some(fixture.paths.db_path),
+            readonly: false,
+            create: false,
+            migrate: true,
+        })
+        .expect("open runtime");
+        let journal_entry_id = runtime
+            .connection()
+            .query_row(
+                "SELECT id FROM journal_entries ORDER BY id LIMIT 1",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .expect("journal entry id");
+        runtime
+            .connection()
+            .execute(
+                "UPDATE journal_entries SET domain_id = 'HOUSEHOLD' WHERE id = ?1",
+                [&journal_entry_id],
+            )
+            .expect("set domain");
+
+        let page = query_transactions_page(
+            runtime.connection(),
+            runtime.config(),
+            &TransactionPageQuery {
+                domain_id: Some("household".to_owned()),
+                limit: 20,
+                ..TransactionPageQuery::default()
+            },
+        )
+        .expect("domain page");
+
+        assert!(!page.items.is_empty());
+        assert!(page.items.iter().all(|row| row.domain_id == "HOUSEHOLD"));
+        assert!(
+            page.items
+                .iter()
+                .all(|row| row.journal_entry_id == journal_entry_id)
+        );
     }
 
     #[test]

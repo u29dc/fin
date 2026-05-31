@@ -2,6 +2,7 @@ import {
 	createFinApiClient,
 	loadShellState,
 	type FinApiClient,
+	type DomainDefinition,
 	type TransactionCounterpartyPosting,
 	type TransactionDetailData,
 	type TransactionListRow,
@@ -39,6 +40,7 @@ export {
 
 const SEARCH_PARAM = "search";
 const SELECTED_PARAM = "selected";
+const DOMAIN_PARAM = "domain";
 
 const SORT_FIELD_MAP = {
 	postedAt: "posted_at",
@@ -55,6 +57,8 @@ export type TransactionsPageData = {
 	initialSort: TransactionsSortColumn;
 	initialDir: TransactionsSortDirection;
 	searchQuery: string;
+	availableDomains: DomainDefinition[];
+	initialDomain: string;
 	selectedPostingId: string | null;
 };
 
@@ -76,6 +80,8 @@ export async function loadTransactionsPageData(options: {
 		initialSort,
 		initialDir,
 		searchQuery: normalizeSearch(options.url.searchParams.get(SEARCH_PARAM)),
+		availableDomains: shell.config?.domains ?? [],
+		initialDomain: normalizeDomain(options.url.searchParams.get(DOMAIN_PARAM), shell.config?.domains ?? []),
 		selectedPostingId: normalizeSelectedPostingId(options.url.searchParams.get(SELECTED_PARAM)),
 	};
 }
@@ -84,12 +90,14 @@ export async function fetchTransactionsDataset(
 	client: FinApiClient,
 	options: {
 		group: string;
+		domain?: string;
 		sort: TransactionsSortColumn;
 		direction: TransactionsSortDirection;
 	},
 ): Promise<TransactionListState> {
 	const payload = await client.viewTransactions({
 		group: options.group,
+		domain: options.domain,
 		limit: TRANSACTION_LIST_LIMIT,
 		sortField: SORT_FIELD_MAP[options.sort],
 		sortDirection: options.direction,
@@ -120,6 +128,7 @@ function mapTransactionListItem(item: TransactionListRow): TransactionListItem {
 	return {
 		postingId: item.posting_id,
 		journalEntryId: item.journal_entry_id,
+		domain: item.domain,
 		chartAccountId: item.chart_account_id,
 		pairAccountIds: item.pair_account_ids,
 		postedAt: item.posted_at,
@@ -147,6 +156,7 @@ function mapTransactionDetail(detail: TransactionDetailData): TransactionDetail 
 		counterparty: detail.counterparty,
 		sourceFile: detail.source_file,
 		isTransfer: detail.is_transfer,
+		domain: detail.domain,
 		pairPostings: detail.pair_postings.map(mapCounterpartyPosting),
 	};
 }
@@ -168,4 +178,12 @@ function normalizeSearch(value: string | null): string {
 function normalizeSelectedPostingId(value: string | null): string | null {
 	const normalized = value?.trim();
 	return normalized ? normalized : null;
+}
+
+function normalizeDomain(value: string | null, domains: readonly DomainDefinition[]): string {
+	const normalized = value?.trim().toUpperCase() ?? "";
+	if (!normalized) {
+		return "";
+	}
+	return domains.some((domain) => domain.id === normalized) ? normalized : "";
 }

@@ -81,6 +81,11 @@ pub struct ReportsRouteState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DomainsRouteState {
+    pub months: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FetchContext {
     pub summary: SummaryRouteState,
     pub transactions: TransactionsRouteState,
@@ -88,6 +93,7 @@ pub struct FetchContext {
     pub overview: OverviewRouteState,
     pub categories: CategoriesRouteState,
     pub reports: ReportsRouteState,
+    pub domains: DomainsRouteState,
 }
 
 impl Default for FetchContext {
@@ -124,6 +130,7 @@ impl Default for FetchContext {
             reports: ReportsRouteState {
                 group_id: "business".to_owned(),
             },
+            domains: DomainsRouteState { months: 12 },
         }
     }
 }
@@ -171,6 +178,7 @@ impl FetchContext {
                 self.categories.group_id, self.categories.months
             ),
             Route::Reports => format!("finance/reports/{}", self.reports.group_id),
+            Route::Domains => format!("finance/domains/{}m", self.domains.months),
         }
     }
 
@@ -208,6 +216,7 @@ impl FetchContext {
                 self.categories.stability_limit
             ),
             Route::Reports => format!("group={}", self.reports.group_id),
+            Route::Domains => format!("months={}", self.domains.months),
         }
     }
 

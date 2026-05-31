@@ -139,6 +139,12 @@ fn render_config_show_text(data: &ConfigShowData) -> String {
     }
 
     lines.push(String::new());
+    lines.push("Domains:".to_string());
+    for domain in &data.domains {
+        lines.push(format!("  {} ({})", domain.id, domain.label));
+    }
+
+    lines.push(String::new());
     lines.push("Financial:".to_string());
     if let Some(financial_table) = data.financial.as_object() {
         for (key, value) in financial_table {

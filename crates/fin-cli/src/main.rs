@@ -62,6 +62,8 @@ enum Command {
     View(ViewArgs),
     /// Edit commands
     Edit(EditArgs),
+    /// Semantic domain commands
+    Domains(DomainsArgs),
     /// Financial reports
     Report(ReportArgs),
 }
@@ -108,8 +110,6 @@ enum RulesCommand {
     Show(RulesPathArgs),
     /// Validate JSON rules file
     Validate(RulesPathArgs),
-    /// Migrate legacy TypeScript rules to JSON
-    MigrateTs(RulesMigrateArgs),
 }
 
 #[derive(Args, Debug)]
@@ -117,16 +117,6 @@ struct RulesPathArgs {
     /// Override rules file path
     #[arg(long)]
     path: Option<String>,
-}
-
-#[derive(Args, Debug)]
-struct RulesMigrateArgs {
-    /// Source TypeScript rules file path (default: $FIN_HOME/data/fin.rules.ts)
-    #[arg(long)]
-    source: Option<String>,
-    /// Target JSON rules file path (default: $FIN_HOME/data/fin.rules.json)
-    #[arg(long)]
-    target: Option<String>,
 }
 
 #[derive(Args, Debug)]
@@ -199,6 +189,8 @@ struct ViewTransactionsArgs {
     to: Option<String>,
     #[arg(long)]
     search: Option<String>,
+    #[arg(long)]
+    domain: Option<String>,
     #[arg(long, default_value_t = 50)]
     limit: usize,
 }
@@ -252,6 +244,43 @@ struct EditTransactionArgs {
 }
 
 #[derive(Args, Debug)]
+struct DomainsArgs {
+    #[command(subcommand)]
+    command: DomainsCommand,
+}
+
+#[derive(Subcommand, Debug)]
+enum DomainsCommand {
+    /// Set a journal entry domain
+    Set(DomainsSetArgs),
+    /// Summarize transaction coverage by domain
+    Audit(DomainsAuditArgs),
+}
+
+#[derive(Args, Debug)]
+struct DomainsSetArgs {
+    id: String,
+    #[arg(long)]
+    domain: String,
+    #[arg(long = "dry-run", default_value_t = false)]
+    dry_run: bool,
+}
+
+#[derive(Args, Debug)]
+struct DomainsAuditArgs {
+    #[arg(long)]
+    from: Option<String>,
+    #[arg(long)]
+    to: Option<String>,
+    #[arg(long)]
+    group: Option<String>,
+    #[arg(long, default_value_t = 50)]
+    limit: usize,
+    #[arg(long = "min-amount")]
+    min_amount: Option<i64>,
+}
+
+#[derive(Args, Debug)]
 struct ReportArgs {
     #[command(subcommand)]
     command: ReportCommand,
@@ -264,6 +293,7 @@ enum ReportCommand {
     Health(ReportHealthArgs),
     Runway(ReportRunwayArgs),
     Reserves(ReportReservesArgs),
+    Domains(ReportDomainsArgs),
     Categories(ReportCategoriesArgs),
     Audit(ReportAuditArgs),
     Summary(ReportSummaryArgs),
@@ -352,6 +382,20 @@ struct ReportReservesArgs {
 }
 
 #[derive(Args, Debug)]
+struct ReportDomainsArgs {
+    #[arg(long)]
+    include: Option<String>,
+    #[arg(long, default_value_t = 12)]
+    months: usize,
+    #[arg(long)]
+    from: Option<String>,
+    #[arg(long)]
+    to: Option<String>,
+    #[arg(long, default_value = "gross")]
+    ownership_mode: String,
+}
+
+#[derive(Args, Debug)]
 struct ReportCategoriesArgs {
     #[arg(long)]
     group: String,
@@ -401,9 +445,6 @@ fn execute(
         Some(Command::Rules(rules)) => match rules.command {
             RulesCommand::Show(args) => commands::rules::run_show(args.path.as_deref()),
             RulesCommand::Validate(args) => commands::rules::run_validate(args.path.as_deref()),
-            RulesCommand::MigrateTs(args) => {
-                commands::rules::run_migrate_ts(args.source.as_deref(), args.target.as_deref())
-            }
         },
         Some(Command::Import(args)) => commands::import::run(
             args.inbox.as_deref(),
@@ -430,12 +471,15 @@ fn execute(
             }
             ViewCommand::Transactions(args) => commands::view::run_transactions(
                 options,
-                args.account.as_deref(),
-                args.group.as_deref(),
-                args.from.as_deref(),
-                args.to.as_deref(),
-                args.search.as_deref(),
-                args.limit,
+                commands::view::TransactionViewRequest {
+                    account: args.account.as_deref(),
+                    group: args.group.as_deref(),
+                    from: args.from.as_deref(),
+                    to: args.to.as_deref(),
+                    search: args.search.as_deref(),
+                    domain: args.domain.as_deref(),
+                    limit: args.limit,
+                },
             ),
             ViewCommand::Ledger(args) => commands::view::run_ledger(
                 options.db.as_deref(),
@@ -458,6 +502,22 @@ fn execute(
                 args.description.as_deref(),
                 args.account.as_deref(),
                 args.dry_run,
+            ),
+        },
+        Some(Command::Domains(domains)) => match domains.command {
+            DomainsCommand::Set(args) => commands::domains::run_set(
+                options.db.as_deref(),
+                &args.id,
+                &args.domain,
+                args.dry_run,
+            ),
+            DomainsCommand::Audit(args) => commands::domains::run_audit(
+                options.db.as_deref(),
+                args.from.as_deref(),
+                args.to.as_deref(),
+                args.group.as_deref(),
+                args.limit,
+                args.min_amount,
             ),
         },
         Some(Command::Report(report)) => match report.command {
@@ -508,6 +568,14 @@ fn execute(
                 args.reserve_mode.as_deref(),
                 args.from.as_deref(),
                 args.to.as_deref(),
+            ),
+            ReportCommand::Domains(args) => commands::report::run_domains(
+                options.db.as_deref(),
+                args.include.as_deref(),
+                args.months,
+                args.from.as_deref(),
+                args.to.as_deref(),
+                &args.ownership_mode,
             ),
             ReportCommand::Categories(args) => commands::report::run_categories(
                 options.db.as_deref(),

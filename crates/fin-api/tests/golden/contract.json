@@ -58,6 +58,58 @@
         ]
       },
       "configPath": "$FIN_HOME/data/fin.config.toml",
+      "domains": [
+        {
+          "description": "Business receipts, client payments, business refunds, and business operating inflows.",
+          "id": "REVENUE",
+          "label": "Revenue"
+        },
+        {
+          "description": "Personal or household salary, dividends, interest, contributions, refunds, and non-business inflows.",
+          "id": "INCOME",
+          "label": "Income"
+        },
+        {
+          "description": "Groceries, rent, utilities, home goods, recurring home costs, and joint living costs.",
+          "id": "HOUSEHOLD",
+          "label": "Household"
+        },
+        {
+          "description": "Business software, subscriptions, services, contractors, insurance, admin tools, and operating costs.",
+          "id": "OPERATIONS",
+          "label": "Operations"
+        },
+        {
+          "description": "VAT, HMRC, self-assessment, corporation tax, PAYE, tax reserve movement, and compliance payments.",
+          "id": "TAX",
+          "label": "Tax"
+        },
+        {
+          "description": "Pots, savings accounts, investments, internal wealth allocation, and asset allocation transfers.",
+          "id": "SAVING",
+          "label": "Saving"
+        },
+        {
+          "description": "Medical costs, health insurance, supplements, therapy, fitness, and wellbeing costs.",
+          "id": "HEALTH",
+          "label": "Health"
+        },
+        {
+          "description": "Public transport, trains, vehicle costs, flights, hotels, and travel-related movement.",
+          "id": "TRAVEL",
+          "label": "Travel"
+        },
+        {
+          "description": "Lifestyle, leisure, restaurants, discretionary shopping, entertainment, and miscellaneous personal spend.",
+          "id": "PERSONAL",
+          "label": "Personal"
+        },
+        {
+          "description": "Reserved fallback for rows that cannot yet be classified.",
+          "id": "UNKNOWN",
+          "label": "Unknown"
+        }
+      ],
       "financial": {
         "burn_rate_method": "median",
         "corp_tax_rate": 0.25,
@@ -1112,6 +1164,55 @@
     "ok": true
   },
   "dashboard_projection_status": 200,
+  "domains_audit": {
+    "data": {
+      "domains": [
+        {
+          "domain": "UNKNOWN",
+          "label": "Unknown",
+          "latestPostedDate": "2026-12-28",
+          "totalMinor": 54129732,
+          "transactionCount": 3229
+        },
+        {
+          "domain": "HEALTH",
+          "label": "Health",
+          "latestPostedDate": null,
+          "totalMinor": 0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "label": "Household",
+          "latestPostedDate": null,
+          "totalMinor": 0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "INCOME",
+          "label": "Income",
+          "latestPostedDate": null,
+          "totalMinor": 0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "label": "Operations",
+          "latestPostedDate": null,
+          "totalMinor": 0,
+          "transactionCount": 0
+        }
+      ],
+      "unknownCount": 3229
+    },
+    "meta": {
+      "count": 5,
+      "elapsed": 0,
+      "tool": "domains.audit"
+    },
+    "ok": true
+  },
+  "domains_audit_status": 200,
   "health": {
     "data": {
       "checks": [
@@ -1140,7 +1241,7 @@
           "status": "ok"
         },
         {
-          "detail": "version 6, 3 tables",
+          "detail": "version 7, 3 tables",
           "fix": null,
           "id": "db_schema",
           "label": "Database schema",
@@ -1376,6 +1477,959 @@
     "ok": true
   },
   "report_categories_status": 200,
+  "report_domains": {
+    "data": {
+      "domains": [
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "label": "Revenue",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "label": "Income",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "label": "Household",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "label": "Operations",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "label": "Tax",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "label": "Saving",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "label": "Health",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "label": "Travel",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "label": "Personal",
+          "netMinor": 0,
+          "outflowMinor": 0,
+          "outflowSharePct": 0.0,
+          "transactionCount": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 30544500,
+          "label": "Unknown",
+          "netMinor": 12222703,
+          "outflowMinor": 18321797,
+          "outflowSharePct": 100.0,
+          "transactionCount": 804
+        }
+      ],
+      "fromDate": "2026-01-01",
+      "groups": [
+        "business",
+        "personal",
+        "joint"
+      ],
+      "monthlySeries": [
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-01",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2598500,
+          "month": "2026-01",
+          "netMinor": 1079769,
+          "outflowMinor": 1518731
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-02",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2577250,
+          "month": "2026-02",
+          "netMinor": 1033550,
+          "outflowMinor": 1543700
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-03",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2556000,
+          "month": "2026-03",
+          "netMinor": 1018300,
+          "outflowMinor": 1537700
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-04",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2534750,
+          "month": "2026-04",
+          "netMinor": 1015660,
+          "outflowMinor": 1519090
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-05",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2513500,
+          "month": "2026-05",
+          "netMinor": 991229,
+          "outflowMinor": 1522271
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-06",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2492250,
+          "month": "2026-06",
+          "netMinor": 960170,
+          "outflowMinor": 1532080
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-07",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2531000,
+          "month": "2026-07",
+          "netMinor": 1011550,
+          "outflowMinor": 1519450
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-08",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2509750,
+          "month": "2026-08",
+          "netMinor": 1002278,
+          "outflowMinor": 1507472
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-09",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2488500,
+          "month": "2026-09",
+          "netMinor": 956059,
+          "outflowMinor": 1532441
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-10",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2602250,
+          "month": "2026-10",
+          "netMinor": 1075809,
+          "outflowMinor": 1526441
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-11",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2581000,
+          "month": "2026-11",
+          "netMinor": 1051379,
+          "outflowMinor": 1529621
+        },
+        {
+          "domain": "REVENUE",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "INCOME",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HOUSEHOLD",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "OPERATIONS",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TAX",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "SAVING",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "HEALTH",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "TRAVEL",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "PERSONAL",
+          "inflowMinor": 0,
+          "month": "2026-12",
+          "netMinor": 0,
+          "outflowMinor": 0
+        },
+        {
+          "domain": "UNKNOWN",
+          "inflowMinor": 2559750,
+          "month": "2026-12",
+          "netMinor": 1026950,
+          "outflowMinor": 1532800
+        }
+      ],
+      "ownershipMode": "gross",
+      "toDate": "2026-12-28"
+    },
+    "meta": {
+      "count": 10,
+      "elapsed": 0,
+      "tool": "report.domains"
+    },
+    "ok": true
+  },
+  "report_domains_status": 200,
   "report_health": {
     "data": {
       "latest": {
@@ -3067,6 +4121,7 @@
   "report_summary_status": 200,
   "rules_show": {
     "data": {
+      "domainRuleCount": 0,
       "externalLoaded": true,
       "fallbackToRaw": true,
       "ruleCount": 10,
@@ -8457,6 +9512,7 @@
           "outputFields": [
             "groups",
             "accounts",
+            "domains",
             "financial",
             "reserves",
             "configPath"
@@ -8482,6 +9538,92 @@
           "parameters": [],
           "rateLimit": null,
           "readOnly": true,
+          "supportsJson": true
+        },
+        {
+          "category": "domains",
+          "command": "fin domains audit",
+          "description": "Summarize transaction domain coverage and unresolved rows",
+          "example": "fin domains audit --limit=50",
+          "idempotent": true,
+          "interactiveOnly": false,
+          "name": "domains.audit",
+          "outputFields": [
+            "domains",
+            "unknownCount"
+          ],
+          "parameters": [
+            {
+              "description": "Start date YYYY-MM-DD",
+              "name": "--from",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "End date YYYY-MM-DD",
+              "name": "--to",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "Filter group id",
+              "name": "--group",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "Maximum domain rows",
+              "name": "--limit",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "Minimum absolute amount in minor units",
+              "name": "--min-amount",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "rateLimit": null,
+          "readOnly": true,
+          "supportsJson": true
+        },
+        {
+          "category": "domains",
+          "command": "fin domains set",
+          "description": "Set one journal entry domain",
+          "example": "fin domains set <id> --domain=HOUSEHOLD --dry-run",
+          "idempotent": false,
+          "interactiveOnly": false,
+          "name": "domains.set",
+          "outputFields": [
+            "journalEntryId",
+            "previousDomain",
+            "domain",
+            "dryRun"
+          ],
+          "parameters": [
+            {
+              "description": "Journal entry id",
+              "name": "<id>",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "description": "Domain id such as HOUSEHOLD",
+              "name": "--domain",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "description": "Preview only",
+              "name": "--dry-run",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "rateLimit": null,
+          "readOnly": false,
           "supportsJson": true
         },
         {
@@ -8775,6 +9917,58 @@
         },
         {
           "category": "report",
+          "command": "fin report domains",
+          "description": "High-level semantic domain report across selected groups",
+          "example": "fin report domains --include=business,personal,joint --months=12",
+          "idempotent": true,
+          "interactiveOnly": false,
+          "name": "report.domains",
+          "outputFields": [
+            "fromDate",
+            "toDate",
+            "groups",
+            "ownershipMode",
+            "domains",
+            "monthlySeries"
+          ],
+          "parameters": [
+            {
+              "description": "Groups csv; defaults to all configured groups",
+              "name": "--include",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "Months window",
+              "name": "--months",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "Start date YYYY-MM-DD",
+              "name": "--from",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "End date YYYY-MM-DD",
+              "name": "--to",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "gross|user-share",
+              "name": "--ownership-mode",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "rateLimit": null,
+          "readOnly": true,
+          "supportsJson": true
+        },
+        {
+          "category": "report",
           "command": "fin report health",
           "description": "Financial health series",
           "example": "fin report health --group=personal",
@@ -9011,39 +10205,6 @@
         },
         {
           "category": "rules",
-          "command": "fin rules migrate-ts",
-          "description": "Migrate legacy TypeScript rules to JSON",
-          "example": "fin rules migrate-ts",
-          "idempotent": false,
-          "interactiveOnly": false,
-          "name": "rules.migrate_ts",
-          "outputFields": [
-            "sourcePath",
-            "targetPath",
-            "ruleCount",
-            "warnOnUnmapped",
-            "fallbackToRaw"
-          ],
-          "parameters": [
-            {
-              "description": "Source fin.rules.ts path",
-              "name": "--source",
-              "required": false,
-              "type": "string"
-            },
-            {
-              "description": "Target fin.rules.json path",
-              "name": "--target",
-              "required": false,
-              "type": "string"
-            }
-          ],
-          "rateLimit": null,
-          "readOnly": false,
-          "supportsJson": true
-        },
-        {
-          "category": "rules",
           "command": "fin rules show",
           "description": "Show merged rules metadata",
           "example": "fin rules show",
@@ -9054,6 +10215,7 @@
             "rulesPath",
             "externalLoaded",
             "ruleCount",
+            "domainRuleCount",
             "warnOnUnmapped",
             "fallbackToRaw"
           ],
@@ -9082,7 +10244,8 @@
             "errors",
             "rulesPath",
             "externalLoaded",
-            "ruleCount"
+            "ruleCount",
+            "domainRuleCount"
           ],
           "parameters": [
             {
@@ -9392,6 +10555,12 @@
               "type": "string"
             },
             {
+              "description": "Filter uppercase domain id",
+              "name": "--domain",
+              "required": false,
+              "type": "string"
+            },
+            {
               "description": "Description search",
               "name": "--search",
               "required": false,
@@ -9444,7 +10613,7 @@
       "version": "0.1.0"
     },
     "meta": {
-      "count": 27,
+      "count": 29,
       "elapsed": 0,
       "tool": "tools"
     },
@@ -9573,6 +10742,7 @@
       "counterparty": "Brokerage",
       "currency": "GBP",
       "description": "Dividend reinvestment 2026-12",
+      "domain": "UNKNOWN",
       "is_transfer": false,
       "journal_entry_id": "je-03184",
       "pair_postings": [
@@ -9608,6 +10778,7 @@
           "clean_description": "Dividend reinvestment 2026-12",
           "counterparty": "Brokerage",
           "currency": "GBP",
+          "domain": "UNKNOWN",
           "journal_entry_id": "je-03184",
           "pair_account_ids": [
             "Income:Dividends"
@@ -9641,5 +10812,51 @@
     },
     "ok": true
   },
+  "view_transactions_domain": {
+    "data": {
+      "count": 1,
+      "hasMore": true,
+      "items": [
+        {
+          "amount_minor": 14750,
+          "chart_account_id": "Assets:Personal:Investments",
+          "clean_description": "Dividend reinvestment 2026-12",
+          "counterparty": "Brokerage",
+          "currency": "GBP",
+          "domain": "UNKNOWN",
+          "journal_entry_id": "je-03184",
+          "pair_account_ids": [
+            "Income:Dividends"
+          ],
+          "posted_at": "2026-12-28T15:20:00",
+          "posted_date": "2026-12-28",
+          "posting_id": "po-006367",
+          "raw_description": "Dividend reinvestment 2026-12"
+        }
+      ],
+      "nextCursor": {
+        "journal_entry_id": "je-03184",
+        "posted_at": "2026-12-28T15:20:00",
+        "posting_id": "po-006367",
+        "sort_direction": "desc",
+        "sort_field": "posted_at",
+        "sort_value": {
+          "type": "text",
+          "value": "2026-12-28T15:20:00"
+        }
+      },
+      "nextCursorToken": "{\"sort_field\":\"posted_at\",\"sort_direction\":\"desc\",\"sort_value\":{\"type\":\"text\",\"value\":\"2026-12-28T15:20:00\"},\"posted_at\":\"2026-12-28T15:20:00\",\"journal_entry_id\":\"je-03184\",\"posting_id\":\"po-006367\"}",
+      "totalCount": 3469
+    },
+    "meta": {
+      "count": 1,
+      "elapsed": 0,
+      "hasMore": true,
+      "tool": "view.transactions",
+      "total": 3469
+    },
+    "ok": true
+  },
+  "view_transactions_domain_status": 200,
   "view_transactions_status": 200
 }

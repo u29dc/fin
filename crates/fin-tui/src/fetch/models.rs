@@ -9,6 +9,7 @@ use fin_sdk::{
 pub struct TransactionTableRow {
     pub posting_id: String,
     pub journal_entry_id: String,
+    pub domain: String,
     pub posted_at: String,
     pub from_account: String,
     pub to_account: String,
@@ -39,6 +40,7 @@ pub struct TransactionDetailPanel {
     pub counterparty: Option<String>,
     pub source_file: Option<String>,
     pub is_transfer: bool,
+    pub domain: String,
     pub pair_postings: Vec<TransactionDetailPostingRow>,
 }
 
@@ -49,6 +51,7 @@ pub fn transaction_matches_query(row: &TransactionTableRow, query: &str) -> bool
     }
 
     row.posted_at.to_ascii_lowercase().contains(&needle)
+        || row.domain.to_ascii_lowercase().contains(&needle)
         || row.posting_id.to_ascii_lowercase().contains(&needle)
         || row.journal_entry_id.to_ascii_lowercase().contains(&needle)
         || row.from_account.to_ascii_lowercase().contains(&needle)
@@ -274,6 +277,34 @@ pub struct ReportsDashboardPayload {
 }
 
 #[derive(Debug, Clone)]
+pub struct DomainReportTableRow {
+    pub domain: String,
+    pub label: String,
+    pub transaction_count: i64,
+    pub inflow_minor: i64,
+    pub outflow_minor: i64,
+    pub net_minor: i64,
+    pub outflow_share_pct: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct DomainAuditTableRow {
+    pub domain: String,
+    pub transaction_count: i64,
+    pub total_minor: i64,
+    pub latest_posted_date: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct DomainsDashboardPayload {
+    pub from_date: String,
+    pub to_date: String,
+    pub groups: Vec<String>,
+    pub rows: Vec<DomainReportTableRow>,
+    pub audit_rows: Vec<DomainAuditTableRow>,
+}
+
+#[derive(Debug, Clone)]
 pub enum RoutePayload {
     Text(String),
     Transactions(TransactionsPayload),
@@ -282,4 +313,5 @@ pub enum RoutePayload {
     OverviewDashboard(OverviewDashboardPayload),
     CategoriesDashboard(CategoriesDashboardPayload),
     ReportsDashboard(ReportsDashboardPayload),
+    DomainsDashboard(DomainsDashboardPayload),
 }

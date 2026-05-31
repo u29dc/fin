@@ -8,6 +8,7 @@ pub mod config;
 pub mod contracts;
 pub mod dashboard;
 pub mod db;
+pub mod domains;
 pub mod error;
 pub mod health;
 pub mod import;
@@ -49,6 +50,12 @@ pub use contracts::{
 };
 pub use dashboard::{CashflowKpis, ShortTermTrend, current_reporting_month, report_cashflow_kpis};
 pub use db::schema::{REQUIRED_TABLES, SCHEMA_VERSION};
+pub use domains::{
+    DomainAuditOptions, DomainAuditRow, DomainDefinition, DomainMonthlyPoint, DomainReport,
+    DomainReportOptions, DomainReportRow, SetDomainPreview, UNKNOWN_DOMAIN_ID, audit_domains,
+    default_domain_catalog, ensure_domain_exists, normalize_domain_id, report_domains,
+    set_journal_entry_domain,
+};
 pub use error::{FinError, Result};
 pub use health::{
     CheckStatus, HealthCheck, HealthCheckOptions, HealthReport, HealthStatus, HealthSummary,

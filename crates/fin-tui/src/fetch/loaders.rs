@@ -3,30 +3,32 @@ use std::collections::{BTreeSet, HashMap};
 use fin_sdk::config::LoadedConfig;
 use fin_sdk::runtime::{RuntimeContext, RuntimeContextOptions};
 use fin_sdk::{
-    BalanceSeriesQueryOptions, DashboardAllocationBasis, FlowQueryOptions, HierarchyQueryOptions,
-    MonthlyCashflowPoint, RollupMode, RunwayProjectionOptions, TransactionPageQuery,
-    all_accounts_daily_balance_series, cumulative_contribution_series, group_asset_account_ids,
+    BalanceSeriesQueryOptions, DashboardAllocationBasis, DomainAuditOptions, DomainReportOptions,
+    FlowQueryOptions, HierarchyQueryOptions, MonthlyCashflowPoint, RollupMode,
+    RunwayProjectionOptions, TransactionPageQuery, all_accounts_daily_balance_series,
+    audit_domains, cumulative_contribution_series, group_asset_account_ids,
     group_category_breakdown, group_expense_hierarchy, group_flow_graph, load_transaction_detail,
     merged_accounts_daily_balance_series, project_consolidated_runway, project_group_runway,
-    query_transactions_page, report_cashflow, report_cashflow_kpis, report_group_allocation,
-    report_reserves, report_runway, report_summary, view_accounts,
+    query_transactions_page, report_cashflow, report_cashflow_kpis, report_domains,
+    report_group_allocation, report_reserves, report_runway, report_summary, view_accounts,
 };
 use rusqlite::{Connection, params_from_iter};
 
 use crate::routes::Route;
 
 use super::context::{
-    CASHFLOW_LOOKBACK_MONTHS, CashflowRouteState, CategoriesRouteState, FetchContext,
-    OverviewRouteState, OverviewScope, ReportsRouteState, SummaryRouteState,
+    CASHFLOW_LOOKBACK_MONTHS, CashflowRouteState, CategoriesRouteState, DomainsRouteState,
+    FetchContext, OverviewRouteState, OverviewScope, ReportsRouteState, SummaryRouteState,
     TransactionsRouteState,
 };
 use super::models::{
     AccountFreshnessRow, CashflowDashboardPayload, CashflowPoint, CategoriesDashboardPayload,
-    CategoryParetoPoint, CategoryStabilityRow, ExpenseTreeRow, FlowMatrixRow,
-    OverviewDashboardPayload, ReportsDashboardPayload, ReserveSnapshotRow, RoutePayload,
-    RunwaySnapshotRow, SummaryAllocation, SummaryAllocationSegment, SummaryDashboardPayload,
-    SummaryGroupPanel, SummaryMonthSnapshot, TransactionDetailPanel, TransactionDetailPostingRow,
-    TransactionTableRow, TransactionsPayload, UncategorizedLeakage,
+    CategoryParetoPoint, CategoryStabilityRow, DomainAuditTableRow, DomainReportTableRow,
+    DomainsDashboardPayload, ExpenseTreeRow, FlowMatrixRow, OverviewDashboardPayload,
+    ReportsDashboardPayload, ReserveSnapshotRow, RoutePayload, RunwaySnapshotRow,
+    SummaryAllocation, SummaryAllocationSegment, SummaryDashboardPayload, SummaryGroupPanel,
+    SummaryMonthSnapshot, TransactionDetailPanel, TransactionDetailPostingRow, TransactionTableRow,
+    TransactionsPayload, UncategorizedLeakage,
 };
 
 #[derive(Debug, Default)]
@@ -64,6 +66,7 @@ impl FetchClient {
             Route::Overview => fetch_overview_dashboard(runtime, &context.overview),
             Route::Categories => fetch_categories_dashboard(runtime, &context.categories),
             Route::Reports => fetch_reports(runtime, &context.reports),
+            Route::Domains => fetch_domains(runtime, &context.domains),
         }
     }
 
@@ -243,6 +246,7 @@ fn fetch_transactions(
             TransactionTableRow {
                 posting_id: row.posting_id.clone(),
                 journal_entry_id: row.journal_entry_id.clone(),
+                domain: row.domain_id.clone(),
                 posted_at: row.posted_at.clone(),
                 from_account,
                 to_account,
@@ -280,6 +284,7 @@ fn fetch_transactions(
                 counterparty: detail.counterparty,
                 source_file: detail.source_file,
                 is_transfer: detail.is_transfer,
+                domain: detail.domain_id,
                 pair_postings: detail
                     .pair_postings
                     .into_iter()
@@ -721,6 +726,58 @@ fn fetch_reports(
     }))
 }
 
+fn fetch_domains(
+    runtime: &RuntimeContext,
+    context: &DomainsRouteState,
+) -> Result<RoutePayload, String> {
+    let report = report_domains(
+        runtime.connection(),
+        runtime.config(),
+        &DomainReportOptions {
+            months: context.months,
+            ..DomainReportOptions::default()
+        },
+    )
+    .map_err(|error| error.to_string())?;
+    let audit = audit_domains(
+        runtime.connection(),
+        runtime.config(),
+        &DomainAuditOptions {
+            limit: 50,
+            ..DomainAuditOptions::default()
+        },
+    )
+    .map_err(|error| error.to_string())?;
+
+    Ok(RoutePayload::DomainsDashboard(DomainsDashboardPayload {
+        from_date: report.from_date,
+        to_date: report.to_date,
+        groups: report.groups,
+        rows: report
+            .domains
+            .into_iter()
+            .map(|row| DomainReportTableRow {
+                domain: row.domain,
+                label: row.label,
+                transaction_count: row.transaction_count,
+                inflow_minor: row.inflow_minor,
+                outflow_minor: row.outflow_minor,
+                net_minor: row.net_minor,
+                outflow_share_pct: row.outflow_share_pct,
+            })
+            .collect(),
+        audit_rows: audit
+            .into_iter()
+            .map(|row| DomainAuditTableRow {
+                domain: row.domain,
+                transaction_count: row.transaction_count,
+                total_minor: row.total_minor,
+                latest_posted_date: row.latest_posted_date,
+            })
+            .collect(),
+    }))
+}
+
 fn resolve_group(runtime: &RuntimeContext, requested_group: &str) -> String {
     let groups = runtime.config().group_ids();
     if groups.iter().any(|group| group == requested_group) {
@@ -1150,6 +1207,18 @@ mod tests {
                 assert!(payload.latest_runway_months.is_some());
             }
             other => panic!("unexpected reports payload: {other:?}"),
+        }
+
+        let domains = client
+            .fetch_route(Route::Domains, &FetchContext::default())
+            .expect("domains payload");
+        match domains {
+            RoutePayload::DomainsDashboard(payload) => {
+                assert!(!payload.rows.is_empty());
+                assert!(payload.rows.iter().any(|row| row.domain == "UNKNOWN"));
+                assert!(!payload.audit_rows.is_empty());
+            }
+            other => panic!("unexpected domains payload: {other:?}"),
         }
 
         let transactions = client

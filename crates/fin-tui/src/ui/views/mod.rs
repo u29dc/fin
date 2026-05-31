@@ -1,5 +1,6 @@
 mod cashflow;
 mod categories;
+mod domains;
 mod overview;
 mod reports;
 mod summary;
@@ -33,5 +34,8 @@ pub fn render_payload(frame: &mut Frame<'_>, area: Rect, app: &App, payload: &Ro
         }
         RoutePayload::CategoriesDashboard(payload) => categories::render(frame, area, payload, app),
         RoutePayload::ReportsDashboard(payload) => reports::render(frame, area, payload, app),
+        RoutePayload::DomainsDashboard(payload) => {
+            domains::render(frame, area, app.selected_row(), payload, app)
+        }
     }
 }

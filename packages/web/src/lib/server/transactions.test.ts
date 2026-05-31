@@ -42,6 +42,15 @@ function createMockClient(overrides: Partial<FinApiClient>): FinApiClient {
 		viewTransactionDetail: async () => {
 			throw new Error("viewTransactionDetail not implemented");
 		},
+		domainsAudit: async () => ({ domains: [], unknownCount: 0 }),
+		reportDomains: async () => ({
+			fromDate: "2026-03-01",
+			toDate: "2026-03-31",
+			groups: [],
+			ownershipMode: "gross",
+			domains: [],
+			monthlySeries: [],
+		}),
 		reportSummary: async () => ({
 			generated_at: "now",
 			period_months: 12,
@@ -159,6 +168,7 @@ describe("loadTransactionsPageData", () => {
 				business: [{ id: "Assets:Business:Monzo", label: "Business Monzo", provider: "monzo" }],
 				personal: [{ id: "Assets:Personal:Monzo", label: "Personal Monzo", provider: "monzo" }],
 			},
+			domains: [],
 			financial: {},
 			reserves: { defaultMode: "recurring", modes: {}, groups: {} },
 			configPath: "/tmp/fin.config.toml",
@@ -212,6 +222,7 @@ describe("fetchTransactionsDataset", () => {
 				{
 					posting_id: "posting-2",
 					journal_entry_id: "entry-2",
+					domain: "OPERATIONS",
 					chart_account_id: "Assets:Business:Monzo",
 					pair_account_ids: ["Expenses:Business:Software"],
 					posted_at: "2026-03-04T09:00:00Z",
@@ -265,6 +276,7 @@ describe("fetchTransactionsDataset", () => {
 				{
 					postingId: "posting-2",
 					journalEntryId: "entry-2",
+					domain: "OPERATIONS",
 					chartAccountId: "Assets:Business:Monzo",
 					pairAccountIds: ["Expenses:Business:Software"],
 					postedAt: "2026-03-04T09:00:00Z",
@@ -326,6 +338,7 @@ describe("fetchTransactionDetail", () => {
 		const detailPayload: TransactionDetailData = {
 			posting_id: "posting-2",
 			journal_entry_id: "entry-2",
+			domain: "OPERATIONS",
 			chart_account_id: "Assets:Business:Monzo",
 			posted_at: "2026-03-04T09:00:00Z",
 			posted_date: "2026-03-04",
@@ -369,6 +382,7 @@ describe("filterTransactionItems", () => {
 			{
 				postingId: "posting-1",
 				journalEntryId: "entry-1",
+				domain: "OPERATIONS",
 				chartAccountId: "Assets:Business:Monzo",
 				pairAccountIds: ["Expenses:Business:Software"],
 				postedAt: "2026-03-04T09:00:00Z",
@@ -382,6 +396,7 @@ describe("filterTransactionItems", () => {
 			{
 				postingId: "posting-2",
 				journalEntryId: "entry-2",
+				domain: "HOUSEHOLD",
 				chartAccountId: "Assets:Personal:Monzo",
 				pairAccountIds: ["Expenses:Personal:Groceries"],
 				postedAt: "2026-03-01T09:00:00Z",

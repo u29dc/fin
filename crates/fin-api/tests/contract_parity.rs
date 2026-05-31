@@ -198,6 +198,17 @@ fn snapshot_document(address: SocketAddr, home: &Path) -> Result<Value> {
     );
     snapshot.insert("view_transactions".to_owned(), transactions_body.clone());
 
+    let (domain_transactions_status, domain_transactions_body) =
+        request_json(address, "/v1/view/transactions?domain=UNKNOWN&limit=1")?;
+    snapshot.insert(
+        "view_transactions_domain_status".to_owned(),
+        Value::from(domain_transactions_status),
+    );
+    snapshot.insert(
+        "view_transactions_domain".to_owned(),
+        domain_transactions_body,
+    );
+
     let detail_path = format!("/v1/view/transactions/{posting_id}");
     let (detail_status, detail_body) = request_json(address, &detail_path)?;
     snapshot.insert(
@@ -264,6 +275,24 @@ fn snapshot_document(address: SocketAddr, home: &Path) -> Result<Value> {
     )?;
     snapshot.insert("report_audit_status".to_owned(), Value::from(audit_status));
     snapshot.insert("report_audit".to_owned(), audit_body);
+
+    let (domains_audit_status, domains_audit_body) =
+        request_json(address, "/v1/domains/audit?limit=5")?;
+    snapshot.insert(
+        "domains_audit_status".to_owned(),
+        Value::from(domains_audit_status),
+    );
+    snapshot.insert("domains_audit".to_owned(), domains_audit_body);
+
+    let (domains_status, domains_body) = request_json(
+        address,
+        "/v1/report/domains?include=business,personal,joint&months=12&ownershipMode=gross",
+    )?;
+    snapshot.insert(
+        "report_domains_status".to_owned(),
+        Value::from(domains_status),
+    );
+    snapshot.insert("report_domains".to_owned(), domains_body);
 
     let (summary_status, summary_body) =
         request_json(address, "/v1/report/summary?months=12&to=2026-03-31")?;

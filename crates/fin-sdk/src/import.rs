@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::categories::map_category_to_account;
 use crate::config::{FinConfig, load_config, resolve_fin_paths};
 use crate::db::{OpenDatabaseOptions, ensure_chart_of_accounts_seeded, open_database};
+use crate::domains::{DomainAssignment, DomainDefinition, assign_domain};
 use crate::error::{FinError, Result};
 use crate::rules::{NameMappingConfig, load_rules};
 use crate::sanitize::sanitize_description;
@@ -48,6 +49,7 @@ pub struct CanonicalTransaction {
     pub clean_description: String,
     pub counterparty: Option<String>,
     pub category: Option<String>,
+    pub domain_id: Option<String>,
     pub provider_txn_id: Option<String>,
     pub balance_minor: Option<i64>,
     pub source_file: String,
@@ -768,6 +770,7 @@ fn canonicalize_transactions(
             clean_description: sanitized.clean_description,
             counterparty: transaction.counterparty,
             category: sanitized.category,
+            domain_id: sanitized.domain,
             provider_txn_id: transaction.provider_txn_id,
             balance_minor: transaction.balance_minor,
             source_file: transaction.source_file,
@@ -1114,7 +1117,12 @@ fn detect_transfer_pairs(
     (pairs, matched_ids)
 }
 
-fn insert_transfer_pair(connection: &Connection, pair: &TransferPair) -> Result<()> {
+fn insert_transfer_pair(
+    connection: &Connection,
+    config: &FinConfig,
+    domains: &[DomainDefinition],
+    pair: &TransferPair,
+) -> Result<()> {
     let journal_id = format!("je_{}", Uuid::new_v4().simple());
     let from_date = pair.from.posted_at.as_str();
     let to_date = pair.to.posted_at.as_str();
@@ -1129,12 +1137,30 @@ fn insert_transfer_pair(connection: &Connection, pair: &TransferPair) -> Result<
     } else {
         pair.from.clean_description.clone()
     };
+    let counter_accounts = vec![pair.to.chart_account_id.clone()];
+    let domain_id = assign_domain(
+        &DomainAssignment {
+            explicit_domain: pair
+                .from
+                .domain_id
+                .as_deref()
+                .or(pair.to.domain_id.as_deref()),
+            is_transfer: true,
+            description: &description,
+            asset_account_id: &pair.from.chart_account_id,
+            counter_account_ids: &counter_accounts,
+            amount_minor: pair.from.amount_minor,
+            config,
+        },
+        domains,
+    );
     connection.execute(
-        "INSERT INTO journal_entries (id, posted_at, posted_date, is_transfer, description, raw_description, clean_description, counterparty, source_file)\n         VALUES (?1, ?2, ?3, 1, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO journal_entries (id, posted_at, posted_date, is_transfer, domain_id, description, raw_description, clean_description, counterparty, source_file)\n         VALUES (?1, ?2, ?3, 1, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             journal_id,
             posted_at,
             posted_date,
+            domain_id,
             description,
             pair.from.raw_description,
             pair.from.clean_description,
@@ -1170,7 +1196,12 @@ fn insert_transfer_pair(connection: &Connection, pair: &TransferPair) -> Result<
     Ok(())
 }
 
-fn insert_non_transfer(connection: &Connection, transaction: &CanonicalTransaction) -> Result<()> {
+fn insert_non_transfer(
+    connection: &Connection,
+    config: &FinConfig,
+    domains: &[DomainDefinition],
+    transaction: &CanonicalTransaction,
+) -> Result<()> {
     let journal_id = format!("je_{}", Uuid::new_v4().simple());
     let posted_date = &transaction.posted_at[0..10];
     let description = if transaction.clean_description.is_empty() {
@@ -1184,13 +1215,27 @@ fn insert_non_transfer(connection: &Connection, transaction: &CanonicalTransacti
         transaction.amount_minor > 0,
         Some(&transaction.chart_account_id),
     );
+    let counter_accounts = vec![counter_account.clone()];
+    let domain_id = assign_domain(
+        &DomainAssignment {
+            explicit_domain: transaction.domain_id.as_deref(),
+            is_transfer: false,
+            description: &description,
+            asset_account_id: &transaction.chart_account_id,
+            counter_account_ids: &counter_accounts,
+            amount_minor: transaction.amount_minor,
+            config,
+        },
+        domains,
+    );
 
     connection.execute(
-        "INSERT INTO journal_entries (id, posted_at, posted_date, is_transfer, description, raw_description, clean_description, counterparty, source_file)\n         VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO journal_entries (id, posted_at, posted_date, is_transfer, domain_id, description, raw_description, clean_description, counterparty, source_file)\n         VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             journal_id,
             transaction.posted_at,
             posted_date,
+            domain_id,
             description,
             transaction.raw_description,
             transaction.clean_description,
@@ -1391,6 +1436,7 @@ pub fn import_inbox(options: ImportInboxOptions) -> Result<ImportResult> {
     ensure_chart_of_accounts_seeded(&connection, &loaded_config.config)?;
 
     let loaded_rules = load_rules(None, Some(&loaded_config), None)?;
+    let domains = loaded_config.config.resolved_domains()?;
     let detected = scan_inbox(&inbox_dir, &loaded_config.config)?;
     let imported_sources = load_imported_source_files(&connection)?;
     let (processed_files, mut skipped_files, parsed_transactions, accounts_touched) = process_files(
@@ -1459,7 +1505,7 @@ pub fn import_inbox(options: ImportInboxOptions) -> Result<ImportResult> {
         reconciliation = reconcile_full_export_accounts(&tx, &accounts_touched)?;
     }
     for pair in &transfer_pairs {
-        match insert_transfer_pair(&tx, pair) {
+        match insert_transfer_pair(&tx, &loaded_config.config, &domains, pair) {
             Ok(_) => {
                 journal_entries_created += 1;
                 transfer_pairs_created += 1;
@@ -1471,7 +1517,7 @@ pub fn import_inbox(options: ImportInboxOptions) -> Result<ImportResult> {
         }
     }
     for transaction in &non_transfers {
-        match insert_non_transfer(&tx, transaction) {
+        match insert_non_transfer(&tx, &loaded_config.config, &domains, transaction) {
             Ok(_) => journal_entries_created += 1,
             Err(error) => entry_errors.push(format!("Transaction {}: {error}", transaction.id)),
         }
@@ -1519,7 +1565,9 @@ mod tests {
     use rusqlite::{Connection, params};
 
     use super::*;
+    use crate::config::parse_fin_config;
     use crate::db::schema::SCHEMA_SQL;
+    use crate::domains::default_domain_catalog;
 
     fn test_connection() -> Connection {
         let connection = Connection::open_in_memory().expect("open in-memory db");
@@ -1726,6 +1774,62 @@ mod tests {
     }
 
     #[test]
+    fn non_transfer_import_assigns_domain_from_structural_context() {
+        let connection = test_connection();
+        let config = parse_fin_config(
+            r#"
+[financial]
+
+[[accounts]]
+id = "Assets:Business:Wise"
+group = "business"
+type = "asset"
+provider = "wise"
+
+[[banks]]
+name = "wise"
+[banks.columns]
+date = "Date"
+description = "Description"
+amount = "Amount"
+"#,
+        )
+        .expect("config");
+        let transaction = CanonicalTransaction {
+            id: "business-income".to_owned(),
+            chart_account_id: "Assets:Business:Wise".to_owned(),
+            posted_at: "2026-04-02T00:00:00".to_owned(),
+            amount_minor: 50_000,
+            currency: "GBP".to_owned(),
+            raw_description: "Client Payment".to_owned(),
+            clean_description: "Client Payment".to_owned(),
+            counterparty: Some("Client".to_owned()),
+            category: None,
+            domain_id: None,
+            provider_txn_id: Some("wise-income".to_owned()),
+            balance_minor: None,
+            source_file: "wise.csv".to_owned(),
+        };
+
+        insert_non_transfer(
+            &connection,
+            &config,
+            &default_domain_catalog(),
+            &transaction,
+        )
+        .expect("insert non-transfer");
+
+        let domain = connection
+            .query_row(
+                "SELECT domain_id FROM journal_entries WHERE description = 'Client Payment'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .expect("domain");
+        assert_eq!(domain, "REVENUE");
+    }
+
+    #[test]
     fn duplicate_filter_can_ignore_existing_rows_for_full_export_reinsert() {
         let transactions = vec![
             CanonicalTransaction {
@@ -1738,6 +1842,7 @@ mod tests {
                 clean_description: "one".to_owned(),
                 counterparty: None,
                 category: None,
+                domain_id: None,
                 provider_txn_id: Some("txn-1".to_owned()),
                 balance_minor: None,
                 source_file: "test.csv".to_owned(),
@@ -1752,6 +1857,7 @@ mod tests {
                 clean_description: "one duplicate".to_owned(),
                 counterparty: None,
                 category: None,
+                domain_id: None,
                 provider_txn_id: Some("txn-1".to_owned()),
                 balance_minor: None,
                 source_file: "test.csv".to_owned(),
@@ -1786,6 +1892,7 @@ mod tests {
                 clean_description: "Vanguard Deposit".to_owned(),
                 counterparty: None,
                 category: Some("Investment".to_owned()),
+                domain_id: None,
                 provider_txn_id: Some("vanguard-deposit".to_owned()),
                 balance_minor: None,
                 source_file: "vanguard.csv".to_owned(),
@@ -1800,6 +1907,7 @@ mod tests {
                 clean_description: "Vanguard".to_owned(),
                 counterparty: None,
                 category: Some("Investment".to_owned()),
+                domain_id: None,
                 provider_txn_id: Some("vanguard-valuation-2026-05-30".to_owned()),
                 balance_minor: Some(2_767_129),
                 source_file: "valuation.pdf".to_owned(),

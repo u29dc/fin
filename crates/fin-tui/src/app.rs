@@ -109,6 +109,10 @@ impl App {
                 self.set_route(Route::Reports);
                 return;
             }
+            KeyCode::Char('7') => {
+                self.set_route(Route::Domains);
+                return;
+            }
             KeyCode::Left => {
                 self.prev_route();
                 return;
@@ -306,7 +310,7 @@ impl App {
             Route::Categories => Some(self.fetch_context.categories.group_id.as_str()),
             Route::Reports => Some(self.fetch_context.reports.group_id.as_str()),
             Route::Transactions => self.fetch_context.transactions.group_id.as_deref(),
-            Route::Summary | Route::Overview => None,
+            Route::Summary | Route::Overview | Route::Domains => None,
         }
     }
 
@@ -325,7 +329,7 @@ impl App {
                 true
             }
             Route::Transactions => self.set_transactions_group(Some(group)),
-            Route::Summary | Route::Overview => false,
+            Route::Summary | Route::Overview | Route::Domains => false,
         }
     }
 
@@ -431,6 +435,7 @@ impl App {
                 })
                 .count(),
             Some(RoutePayload::OverviewDashboard(payload)) => payload.accounts.len(),
+            Some(RoutePayload::DomainsDashboard(payload)) => payload.rows.len(),
             Some(RoutePayload::Text(_))
             | Some(RoutePayload::SummaryDashboard(_))
             | Some(RoutePayload::CashflowDashboard(_))
@@ -962,6 +967,7 @@ mod tests {
             .map(|index| TransactionTableRow {
                 posting_id: format!("posting-{index}"),
                 journal_entry_id: format!("journal-{index}"),
+                domain: "HOUSEHOLD".to_owned(),
                 posted_at: format!("2026-03-{:02}T10:00:00", (index % 28) + 1),
                 from_account: "Assets:Personal:Monzo".to_owned(),
                 to_account: "Expenses:Food:Groceries".to_owned(),
@@ -989,6 +995,7 @@ mod tests {
                         counterparty: Some(row.counterparty.clone()),
                         source_file: Some("fixtures/demo.csv".to_owned()),
                         is_transfer: false,
+                        domain: row.domain.clone(),
                         pair_postings: vec![TransactionDetailPostingRow {
                             account_id: "Expenses:Food:Groceries".to_owned(),
                             amount_minor: -row.amount_minor,

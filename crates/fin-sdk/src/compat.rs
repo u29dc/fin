@@ -10,6 +10,7 @@ use crate::config::{
     ExpenseReserveBasis, ReserveMode, load_config, parse_fin_config,
     resolve_config_path as resolve_config_path_impl,
 };
+use crate::domains::DomainDefinition;
 use crate::error::FinError;
 use crate::health::{HealthCheckOptions, HealthReport, run_health_checks};
 
@@ -73,6 +74,7 @@ pub struct AccountSummary {
 pub struct ConfigShowData {
     pub groups: Vec<GroupMetadata>,
     pub accounts: BTreeMap<String, Vec<AccountSummary>>,
+    pub domains: Vec<DomainDefinition>,
     pub financial: JsonValue,
     pub reserves: ConfigReserveData,
     pub config_path: String,
@@ -221,9 +223,14 @@ pub fn build_config_show(explicit_path: Option<&Path>) -> Result<ConfigShowData,
 
     let financial = serde_json::to_value(&loaded.config.financial).unwrap_or(JsonValue::Null);
     let reserves = build_reserve_show(&loaded.config);
+    let domains = loaded
+        .config
+        .resolved_domains()
+        .map_err(FinSdkError::from)?;
     Ok(ConfigShowData {
         groups,
         accounts,
+        domains,
         financial,
         reserves,
         config_path: loaded.path.display().to_string(),

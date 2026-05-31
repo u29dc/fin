@@ -87,6 +87,11 @@ CREATE INDEX IF NOT EXISTS idx_postings_account_journal_entry_id ON postings(acc
 CREATE INDEX IF NOT EXISTS idx_journal_entries_posted_id ON journal_entries(posted_at, id);
 "#;
 
+const MIGRATION_V7_SQL: &str = r#"
+CREATE INDEX IF NOT EXISTS idx_journal_entries_domain ON journal_entries(domain_id);
+CREATE INDEX IF NOT EXISTS idx_journal_entries_posted_date_domain ON journal_entries(posted_date, domain_id);
+"#;
+
 pub fn get_user_version(connection: &Connection) -> Result<i32> {
     connection
         .query_row("PRAGMA user_version", [], |row| row.get::<usize, i32>(0))
@@ -203,6 +208,15 @@ pub fn migrate_to_latest(connection: &mut Connection) -> Result<MigrationReport>
     if current_version < 6 {
         transaction.execute_batch(MIGRATION_V6_SQL)?;
     }
+    if current_version < 7 {
+        add_column_if_missing(
+            &transaction,
+            "journal_entries",
+            "domain_id",
+            "TEXT NOT NULL DEFAULT 'UNKNOWN'",
+        )?;
+        transaction.execute_batch(MIGRATION_V7_SQL)?;
+    }
 
     set_user_version(&transaction, SCHEMA_VERSION)?;
     transaction.commit().map_err(|error| FinError::Migration {
@@ -229,7 +243,7 @@ mod tests {
         let plan = plan_migrations(2);
         assert_eq!(plan.current_version, 2);
         assert_eq!(plan.target_version, SCHEMA_VERSION);
-        assert_eq!(plan.steps.len(), 4);
+        assert_eq!(plan.steps.len(), 5);
     }
 
     #[test]
@@ -264,6 +278,49 @@ mod tests {
             index_names
                 .iter()
                 .any(|name| name == "idx_postings_account_journal_entry_id")
+        );
+    }
+
+    #[test]
+    fn migrate_to_latest_adds_domain_column_and_indexes() {
+        let mut connection = Connection::open_in_memory().expect("open in-memory sqlite");
+        migrate_to_latest(&mut connection).expect("migrate");
+
+        let columns = connection
+            .prepare("PRAGMA table_info(journal_entries)")
+            .expect("prepare table info")
+            .query_map([], |row| {
+                Ok((
+                    row.get::<usize, String>(1)?,
+                    row.get::<usize, Option<String>>(4)?,
+                ))
+            })
+            .expect("query table info")
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .expect("collect table info");
+        assert!(
+            columns
+                .iter()
+                .any(|(name, default_value)| name == "domain_id"
+                    && default_value.as_deref() == Some("'UNKNOWN'"))
+        );
+
+        let index_names = connection
+            .prepare("PRAGMA index_list(journal_entries)")
+            .expect("prepare index list")
+            .query_map([], |row| row.get::<usize, String>(1))
+            .expect("query index list")
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .expect("collect index names");
+        assert!(
+            index_names
+                .iter()
+                .any(|name| name == "idx_journal_entries_domain")
+        );
+        assert!(
+            index_names
+                .iter()
+                .any(|name| name == "idx_journal_entries_posted_date_domain")
         );
     }
 }

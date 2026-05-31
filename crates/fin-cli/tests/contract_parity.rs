@@ -64,23 +64,6 @@ fn tools_registry(home: &Path) -> BTreeMap<String, ToolMeta> {
         .collect()
 }
 
-fn write_legacy_rules_ts(home: &Path) -> (PathBuf, PathBuf) {
-    let source = home.join("data/fin.rules.ts");
-    let target = home.join("data/fin.rules.generated.json");
-    fs::write(
-        &source,
-        r#"
-export const NAME_MAPPING_CONFIG = {
-  rules: [{ patterns: ["WISE"], target: "Wise" }],
-  warnOnUnmapped: true,
-  fallbackToRaw: false,
-};
-"#,
-    )
-    .expect("write legacy rules ts");
-    (source, target)
-}
-
 #[test]
 fn help_surface_exposes_text_not_json() {
     let output = Command::new(env!("CARGO_BIN_EXE_fin"))
@@ -222,10 +205,10 @@ fn text_format_tsv_applies_to_transactions() {
     let lines = stdout.trim_end().lines().collect::<Vec<_>>();
     assert_eq!(
         lines.first(),
-        Some(&"date\taccount\tamount\tdescription\tid")
+        Some(&"date\tdomain\taccount\tamount\tdescription\tid")
     );
     assert_eq!(lines.len(), 6);
-    assert_eq!(lines[1].split('\t').count(), 5);
+    assert_eq!(lines[1].split('\t').count(), 6);
     assert!(
         !stdout.trim_start().starts_with('{'),
         "TSV output should not be a JSON envelope"
@@ -364,8 +347,6 @@ fn registry_metadata_matches_real_command_payloads() {
         .expect("audit account")
         .to_owned();
 
-    let (legacy_rules_source, legacy_rules_target) = write_legacy_rules_ts(&fixture.home);
-
     let samples: Vec<(&str, Vec<Vec<String>>)> = vec![
         ("version", vec![vec!["version".into()]]),
         (
@@ -382,17 +363,6 @@ fn registry_metadata_matches_real_command_payloads() {
         (
             "rules.validate",
             vec![vec!["rules".into(), "validate".into()]],
-        ),
-        (
-            "rules.migrate_ts",
-            vec![vec![
-                "rules".into(),
-                "migrate-ts".into(),
-                "--source".into(),
-                legacy_rules_source.display().to_string(),
-                "--target".into(),
-                legacy_rules_target.display().to_string(),
-            ]],
         ),
         ("import", vec![vec!["import".into()]]),
         (
@@ -431,14 +401,24 @@ fn registry_metadata_matches_real_command_payloads() {
         ),
         (
             "view.transactions",
-            vec![vec![
-                "view".into(),
-                "transactions".into(),
-                "--group".into(),
-                "personal".into(),
-                "--limit".into(),
-                "5".into(),
-            ]],
+            vec![
+                vec![
+                    "view".into(),
+                    "transactions".into(),
+                    "--group".into(),
+                    "personal".into(),
+                    "--limit".into(),
+                    "5".into(),
+                ],
+                vec![
+                    "view".into(),
+                    "transactions".into(),
+                    "--domain".into(),
+                    "UNKNOWN".into(),
+                    "--limit".into(),
+                    "5".into(),
+                ],
+            ],
         ),
         (
             "view.ledger",
@@ -464,9 +444,29 @@ fn registry_metadata_matches_real_command_payloads() {
             vec![vec![
                 "edit".into(),
                 "transaction".into(),
-                entry_id,
+                entry_id.clone(),
                 "--description".into(),
                 "contract parity test".into(),
+                "--dry-run".into(),
+            ]],
+        ),
+        (
+            "domains.audit",
+            vec![vec![
+                "domains".into(),
+                "audit".into(),
+                "--limit".into(),
+                "5".into(),
+            ]],
+        ),
+        (
+            "domains.set",
+            vec![vec![
+                "domains".into(),
+                "set".into(),
+                entry_id,
+                "--domain".into(),
+                "UNKNOWN".into(),
                 "--dry-run".into(),
             ]],
         ),
@@ -492,6 +492,19 @@ fn registry_metadata_matches_real_command_payloads() {
                 "personal".into(),
                 "--months".into(),
                 "6".into(),
+            ]],
+        ),
+        (
+            "report.domains",
+            vec![vec![
+                "report".into(),
+                "domains".into(),
+                "--include".into(),
+                "business,personal,joint".into(),
+                "--months".into(),
+                "12".into(),
+                "--ownership-mode".into(),
+                "gross".into(),
             ]],
         ),
         (

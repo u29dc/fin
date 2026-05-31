@@ -36,6 +36,15 @@ function createMockClient(overrides: Partial<FinApiClient>): FinApiClient {
 		viewTransactionDetail: async () => {
 			throw new Error("viewTransactionDetail not implemented");
 		},
+		domainsAudit: async () => ({ domains: [], unknownCount: 0 }),
+		reportDomains: async () => ({
+			fromDate: "2026-03-01",
+			toDate: "2026-03-31",
+			groups: [],
+			ownershipMode: "gross",
+			domains: [],
+			monthlySeries: [],
+		}),
 		reportSummary: async () => ({
 			generated_at: "now",
 			period_months: 12,
@@ -158,6 +167,7 @@ describe("loadOverviewPageData", () => {
 				joint: [{ id: "Assets:Joint:Monzo", label: "Joint Monzo", provider: "monzo" }],
 				business: [{ id: "Assets:Business:Monzo", label: "Business Monzo", provider: "monzo" }],
 			},
+			domains: [],
 			financial: {},
 			reserves: { defaultMode: "recurring", modes: {}, groups: {} },
 			configPath: "/tmp/fin.config.toml",
@@ -310,7 +320,69 @@ describe("loadOverviewPageData", () => {
 				],
 			},
 		};
-		const balanceQueries: Array<{ account?: string; downsampleMinStepDays?: number }> = [];
+			const domainReport = {
+				fromDate: "2025-04-01",
+				toDate: "2026-03-31",
+				groups: ["business", "personal", "joint"],
+				ownershipMode: "gross" as const,
+			domains: [
+				{
+					domain: "HOUSEHOLD",
+					label: "Household",
+					transactionCount: 120,
+					inflowMinor: 50_000,
+					outflowMinor: 2_100_000,
+					netMinor: -2_050_000,
+					outflowSharePct: 0.42,
+				},
+				{
+					domain: "REVENUE",
+					label: "Revenue",
+					transactionCount: 8,
+					inflowMinor: 7_500_000,
+					outflowMinor: 0,
+					netMinor: 7_500_000,
+					outflowSharePct: 0,
+				},
+				{
+					domain: "UNKNOWN",
+					label: "Unknown",
+					transactionCount: 0,
+					inflowMinor: 0,
+					outflowMinor: 0,
+					netMinor: 0,
+						outflowSharePct: 0,
+					},
+				],
+				monthlySeries: [
+					{ month: "2026-02", domain: "HOUSEHOLD", inflowMinor: 10_000, outflowMinor: 180_000, netMinor: -170_000 },
+					{ month: "2026-02", domain: "REVENUE", inflowMinor: 620_000, outflowMinor: 0, netMinor: 620_000 },
+					{ month: "2026-03", domain: "HOUSEHOLD", inflowMinor: 40_000, outflowMinor: 220_000, netMinor: -180_000 },
+					{ month: "2026-03", domain: "REVENUE", inflowMinor: 710_000, outflowMinor: 0, netMinor: 710_000 },
+				],
+			};
+			const domainAudit = {
+				domains: [
+					{
+						domain: "UNKNOWN",
+						label: "Unknown",
+						transactionCount: 2,
+						totalMinor: -4500,
+						latestPostedDate: "2026-03-20",
+					},
+					{
+						domain: "HOUSEHOLD",
+						label: "Household",
+						transactionCount: 120,
+						totalMinor: -2_050_000,
+						latestPostedDate: "2026-03-31",
+					},
+				],
+				unknownCount: 2,
+			};
+			const balanceQueries: Array<{ account?: string; downsampleMinStepDays?: number }> = [];
+			const domainQueries: Array<{ months?: number; ownershipMode?: "gross" | "user-share" }> = [];
+			const domainAuditQueries: Array<{ group?: string; limit?: number }> = [];
 
 		const client = createMockClient({
 			configShow: async () => configShow,
@@ -329,7 +401,15 @@ describe("loadOverviewPageData", () => {
 				};
 			},
 			dashboardProjection: async () => projection,
-		});
+				reportDomains: async (query = {}) => {
+					domainQueries.push(query);
+					return domainReport;
+				},
+				domainsAudit: async (query = {}) => {
+					domainAuditQueries.push(query);
+					return domainAudit;
+				},
+			});
 
         const page = await loadOverviewPageData({ client });
 
@@ -356,8 +436,13 @@ describe("loadOverviewPageData", () => {
 			date: "2026-04-01",
 			balanceMinor: 2_760_000,
 		});
-		expect(page.projection?.currentBurn?.zeroBalanceCrossing?.monthIndex).toBe(13);
-        expect(balanceQueries[0]).toEqual({ account: undefined, downsampleMinStepDays: undefined });
+			expect(page.projection?.currentBurn?.zeroBalanceCrossing?.monthIndex).toBe(13);
+			expect(page.domainReport?.domains.map((row) => row.domain)).toEqual(["HOUSEHOLD", "REVENUE", "UNKNOWN"]);
+			expect(page.domainReport?.monthlySeries).toHaveLength(4);
+			expect(page.domainAudit?.unknownCount).toBe(2);
+			expect(domainQueries).toEqual([{ months: 12, ownershipMode: "gross" }]);
+			expect(domainAuditQueries).toEqual([{ limit: 10 }]);
+	        expect(balanceQueries[0]).toEqual({ account: undefined, downsampleMinStepDays: undefined });
         expect(balanceQueries.slice(1)).toEqual([
             { account: "Assets:Joint:Monzo", downsampleMinStepDays: 7 },
             { account: "Assets:Business:Monzo", downsampleMinStepDays: 7 },
@@ -382,6 +467,8 @@ describe("loadOverviewPageData", () => {
 		expect(page.chartAccounts).toEqual([]);
 		expect(page.totalBalanceSeries).toEqual([]);
 		expect(page.projection).toBeNull();
+		expect(page.domainReport).toBeNull();
+		expect(page.domainAudit).toBeNull();
 		expect(page.connection.error).toBe("api unavailable");
 	});
 });

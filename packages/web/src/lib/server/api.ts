@@ -74,9 +74,16 @@ export type ConfigAccount = {
 	subtype?: string | null;
 };
 
+export type DomainDefinition = {
+	id: string;
+	label: string;
+	description: string;
+};
+
 export type ConfigShowData = {
 	groups: ConfigGroup[];
 	accounts: Record<string, ConfigAccount[]>;
+	domains: DomainDefinition[];
 	financial: Record<string, unknown>;
 	reserves: ConfigReserves;
 	configPath: string;
@@ -151,6 +158,7 @@ export type TransactionCursor = {
 export type TransactionListRow = {
 	posting_id: string;
 	journal_entry_id: string;
+	domain: string;
 	chart_account_id: string;
 	pair_account_ids: string[];
 	posted_at: string;
@@ -193,6 +201,7 @@ export type TransactionDetailData = {
 	counterparty: string | null;
 	source_file: string | null;
 	is_transfer: boolean;
+	domain: string;
 	pair_postings: TransactionCounterpartyPosting[];
 };
 
@@ -518,10 +527,51 @@ export type ViewTransactionsQuery = {
 	from?: string;
 	to?: string;
 	search?: string;
+	domain?: string;
 	limit?: number;
 	sortField?: TransactionSortField;
 	sortDirection?: TransactionSortDirection;
 	after?: string;
+};
+
+export type DomainReportRow = {
+	domain: string;
+	label: string;
+	transactionCount: number;
+	inflowMinor: number;
+	outflowMinor: number;
+	netMinor: number;
+	outflowSharePct: number;
+};
+
+export type DomainMonthlyPoint = {
+	month: string;
+	domain: string;
+	inflowMinor: number;
+	outflowMinor: number;
+	netMinor: number;
+};
+
+export type DomainReport = {
+	fromDate: string;
+	toDate: string;
+	groups: string[];
+	ownershipMode: "gross" | "user_share";
+	domains: DomainReportRow[];
+	monthlySeries: DomainMonthlyPoint[];
+};
+
+export type DomainAuditRow = {
+	domain: string;
+	label: string;
+	transactionCount: number;
+	totalMinor: number;
+	latestPostedDate: string | null;
+};
+
+export type DomainsAuditData = {
+	domains: DomainAuditRow[];
+	unknownCount: number;
 };
 
 export type FinApiClient = {
@@ -532,7 +582,9 @@ export type FinApiClient = {
 	viewAccounts(group?: string): Promise<ViewAccountsData>;
 	viewTransactions(query: ViewTransactionsQuery): Promise<ViewTransactionsData>;
 	viewTransactionDetail(postingId: string): Promise<TransactionDetailData>;
+	domainsAudit(query?: { group?: string; limit?: number }): Promise<DomainsAuditData>;
 	reportSummary(months?: number): Promise<SummaryReport>;
+	reportDomains(query?: { include?: string; months?: number; ownershipMode?: "gross" | "user-share" }): Promise<DomainReport>;
 	reportCashflow(group: string, months?: number): Promise<CashflowReport>;
 	reportRunway(group: string, months?: number): Promise<RunwayReport>;
 	dashboardKpis(group: string, months?: number): Promise<DashboardKpisData>;
@@ -623,8 +675,14 @@ export function createFinApiClient(options?: { env?: EnvLike; fetch?: FetchLike 
 		viewTransactionDetail(postingId: string) {
 			return get<TransactionDetailData>(`/v1/view/transactions/${encodeURIComponent(postingId)}`);
 		},
+		domainsAudit(query = {}) {
+			return get<DomainsAuditData>("/v1/domains/audit", query);
+		},
 		reportSummary(months?: number) {
 			return get<SummaryReport>("/v1/report/summary", { months });
+		},
+		reportDomains(query = {}) {
+			return get<DomainReport>("/v1/report/domains", query);
 		},
 		reportCashflow(group: string, months = 24) {
 			return get<CashflowReport>("/v1/report/cashflow", { group, months });

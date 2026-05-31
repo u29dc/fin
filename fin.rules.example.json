@@ -5,41 +5,67 @@
 		{
 			"patterns": ["YOUR EMPLOYER NAME"],
 			"target": "Salary",
-			"category": "Income"
+			"category": "Income:Salary",
+			"domain": "INCOME"
 		},
 		{
-			"patterns": ["DIVIDEND PAYMENT"],
-			"target": "Dividends",
-			"category": "Income"
+			"patterns": ["CLIENT PAYMENT", "INVOICE PAYMENT"],
+			"target": "Client Revenue",
+			"category": "Income:Other",
+			"domain": "REVENUE"
 		},
 		{
 			"patterns": ["TESCO", "SAINSBURY", "WAITROSE", "LIDL", "ALDI"],
 			"target": "Groceries",
-			"category": "Groceries"
+			"category": "Expenses:Food:Groceries",
+			"domain": "HOUSEHOLD"
 		},
 		{
-			"patterns": ["AMAZON", "EBAY"],
-			"target": "Shopping",
-			"category": "Shopping"
+			"patterns": ["LANDLORD NAME", "LOCAL COUNCIL", "ENERGY PROVIDER"],
+			"target": "Home Costs",
+			"category": "Expenses:Housing:Utilities",
+			"domain": "HOUSEHOLD"
 		},
 		{
-			"patterns": ["LOCAL COFFEE SHOP"],
-			"target": "Coffee Shop",
-			"category": "Food"
+			"patterns": ["SAAS PROVIDER", "ACCOUNTING SOFTWARE", "CLOUD HOSTING"],
+			"target": "Business Software",
+			"category": "Expenses:Business:Software",
+			"domain": "OPERATIONS"
 		},
 		{
-			"patterns": ["YOUR BUSINESS NAME", "Sent money to Your Name"],
-			"target": "Internal Transfer"
+			"patterns": ["CONTRACTOR PAYMENT", "BUSINESS INSURANCE"],
+			"target": "Business Services",
+			"category": "Expenses:Business:Contractors",
+			"domain": "OPERATIONS"
 		},
 		{
-			"patterns": ["LOCAL COUNCIL"],
-			"target": "Council Tax",
-			"category": "CouncilTax"
+			"patterns": ["HMRC", "VAT", "PAYE", "CORPORATION TAX", "SELF ASSESSMENT"],
+			"target": "Tax",
+			"category": "Expenses:Taxes:HMRC",
+			"domain": "TAX"
 		},
 		{
-			"patterns": ["LANDLORD NAME"],
-			"target": "Rent",
-			"category": "Rent"
+			"patterns": ["SAVINGS POT", "BROKERAGE TRANSFER", "INVESTMENT CONTRIBUTION"],
+			"target": "Saving Transfer",
+			"domain": "SAVING"
+		},
+		{
+			"patterns": ["PHARMACY", "PRIVATE HEALTH", "DENTIST", "FITNESS PROVIDER"],
+			"target": "Health",
+			"category": "Expenses:Health:Medical",
+			"domain": "HEALTH"
+		},
+		{
+			"patterns": ["TRAINLINE", "TFL", "AIRLINE", "HOTEL"],
+			"target": "Travel",
+			"category": "Expenses:Transport:Travel",
+			"domain": "TRAVEL"
+		},
+		{
+			"patterns": ["RESTAURANT", "CINEMA", "BOOKSHOP", "ONLINE SHOP"],
+			"target": "Personal Spend",
+			"category": "Expenses:Food:Restaurants",
+			"domain": "PERSONAL"
 		}
 	]
 }

@@ -6,6 +6,7 @@
 	import { mergeBalanceSeries, type CashAssetsPoint, type ProjectionPoint } from "$lib/charts/utils";
 	import Header from "$lib/Header.svelte";
 	import { theme } from "$lib/theme.svelte";
+	import type { DomainAuditRow, DomainReportRow } from "$lib/server/api";
 	import type { OverviewChartAccount, OverviewPageData, OverviewProjectionScenario } from "$lib/server/overview";
 
 	type GroupId = string;
@@ -13,6 +14,22 @@
 		label: string;
 		detail: string;
 		toneClass: string;
+	};
+	type DomainFlowRow = DomainReportRow & {
+		inflowWidth: string;
+		outflowWidth: string;
+		netWidth: string;
+		netToneClass: string;
+	};
+	type DomainTrendRow = {
+		month: string;
+		inflowMinor: number;
+		outflowMinor: number;
+		netMinor: number;
+		inflowWidth: string;
+		outflowWidth: string;
+		netWidth: string;
+		netToneClass: string;
 	};
 
 	let { data }: { data: OverviewPageData } = $props();
@@ -25,6 +42,8 @@
 	const totalBalanceSeries = $derived(data.totalBalanceSeries);
 	const accountBalanceSeries = $derived(data.accountBalanceSeries);
     const projection = $derived(data.projection);
+	const domainReport = $derived(data.domainReport);
+	const domainAudit = $derived(data.domainAudit);
     const totalSeriesId = $derived(data.totalSeriesId);
     const colorScheme = $derived(theme.resolved);
 
@@ -36,6 +55,12 @@
 		style: "currency",
 		currency: "GBP",
 		maximumFractionDigits: 0,
+	});
+	const compactMoneyFormatter = new Intl.NumberFormat("en-GB", {
+		style: "currency",
+		currency: "GBP",
+		notation: "compact",
+		maximumFractionDigits: 1,
 	});
 
 	const linePalette = $derived.by(() => {
@@ -50,7 +75,7 @@
 	});
 
 	const hasOverviewData = $derived.by(() => {
-		return totalBalanceSeries.length > 0 || chartAccounts.length > 0 || projection !== null;
+		return totalBalanceSeries.length > 0 || chartAccounts.length > 0 || projection !== null || domainReport !== null;
 	});
 
 	const latestTotalBalanceMinor = $derived(totalBalanceSeries.at(-1)?.balanceMinor ?? null);
@@ -123,6 +148,74 @@
 	const currentScenario = $derived(projection?.currentBurn ?? null);
 	const minimumScenario = $derived(projection?.minimumBurn ?? null);
 	const projectionStatus = $derived(getProjectionStatus(currentScenario));
+	const domainReportRows = $derived(domainReport?.domains ?? []);
+	const domainAuditRows = $derived(domainAudit?.domains ?? []);
+	const unknownDomainCount = $derived(
+		domainAudit?.unknownCount ?? domainReportRows.find((row) => row.domain === "UNKNOWN")?.transactionCount ?? 0,
+	);
+	const domainTotals = $derived.by(() => {
+		return domainReportRows.reduce(
+			(totals, row) => {
+				totals.inflowMinor += row.inflowMinor;
+				totals.outflowMinor += row.outflowMinor;
+				totals.netMinor += row.netMinor;
+				totals.transactionCount += row.transactionCount;
+				return totals;
+			},
+			{ inflowMinor: 0, outflowMinor: 0, netMinor: 0, transactionCount: 0 },
+		);
+	});
+	const domainScaleMax = $derived.by(() => {
+		return Math.max(
+			1,
+			...domainReportRows.map((row) => row.inflowMinor),
+			...domainReportRows.map((row) => row.outflowMinor),
+			...domainReportRows.map((row) => Math.abs(row.netMinor)),
+		);
+	});
+	const domainFlowRows = $derived.by((): DomainFlowRow[] => {
+		return domainReportRows
+			.filter((row) => row.domain !== "UNKNOWN" || row.transactionCount > 0 || row.inflowMinor !== 0 || row.outflowMinor !== 0)
+			.map((row) => ({
+				...row,
+				inflowWidth: barWidth(row.inflowMinor, domainScaleMax),
+				outflowWidth: barWidth(row.outflowMinor, domainScaleMax),
+				netWidth: barWidth(Math.abs(row.netMinor), domainScaleMax),
+				netToneClass: row.netMinor >= 0 ? "bg-success/70" : "bg-error/70",
+			}));
+	});
+	const hasDomainRows = $derived(domainFlowRows.some((row) => row.transactionCount > 0 || row.inflowMinor !== 0 || row.outflowMinor !== 0));
+	const domainTrendRows = $derived.by((): DomainTrendRow[] => {
+		const monthlyTotals = new Map<string, Pick<DomainTrendRow, "month" | "inflowMinor" | "outflowMinor" | "netMinor">>();
+		for (const point of domainReport?.monthlySeries ?? []) {
+			const total = monthlyTotals.get(point.month) ?? {
+				month: point.month,
+				inflowMinor: 0,
+				outflowMinor: 0,
+				netMinor: 0,
+			};
+			total.inflowMinor += point.inflowMinor;
+			total.outflowMinor += point.outflowMinor;
+			total.netMinor += point.netMinor;
+			monthlyTotals.set(point.month, total);
+		}
+		const totals = [...monthlyTotals.values()].sort((left, right) => left.month.localeCompare(right.month)).slice(-6);
+		const scale = Math.max(
+			1,
+			...totals.map((row) => row.inflowMinor),
+			...totals.map((row) => row.outflowMinor),
+			...totals.map((row) => Math.abs(row.netMinor)),
+		);
+		return totals.map((row) => ({
+			...row,
+			inflowWidth: barWidth(row.inflowMinor, scale),
+			outflowWidth: barWidth(row.outflowMinor, scale),
+			netWidth: barWidth(Math.abs(row.netMinor), scale),
+			netToneClass: row.netMinor >= 0 ? "bg-success/70" : "bg-error/70",
+		}));
+	});
+	const hasDomainTrend = $derived(domainTrendRows.some((row) => row.inflowMinor !== 0 || row.outflowMinor !== 0 || row.netMinor !== 0));
+	const topDomainAuditRows = $derived.by((): DomainAuditRow[] => domainAuditRows.slice(0, 6));
 	const includedGroupsLabel = $derived.by(() => {
 		if (!projection || projection.groups.length === 0) {
 			return "No groups selected";
@@ -200,6 +293,34 @@
 			return "—";
 		}
 		return moneyFormatter.format(minor / 100);
+	}
+
+	function formatCompactMoney(minor: number | null | undefined): string {
+		if (minor === null || minor === undefined) {
+			return "—";
+		}
+		return compactMoneyFormatter.format(minor / 100).replace("K", "k").replace("M", "m");
+	}
+
+	function formatSignedCompactMoney(minor: number | null | undefined): string {
+		if (minor === null || minor === undefined) {
+			return "—";
+		}
+		return `${minor > 0 ? "+" : ""}${formatCompactMoney(minor)}`;
+	}
+
+	function formatOwnershipMode(mode: string | null | undefined): string {
+		if (!mode) {
+			return "Gross";
+		}
+		return mode.replace("_", " ").replace("-", " ");
+	}
+
+	function barWidth(value: number, max: number): string {
+		if (value === 0 || max <= 0) {
+			return "0%";
+		}
+		return `${Math.max(2, Math.round((Math.abs(value) / max) * 1000) / 10)}%`;
 	}
 
 	function parseIsoDate(date: string): Date | null {
@@ -349,7 +470,7 @@
 	<title>Finances | Overview</title>
 </svelte:head>
 
-<main class="h-svh overflow-auto box-border px-2.5 pb-2.5 flex flex-col gap-2">
+<main class="h-svh overflow-auto overflow-x-hidden box-border px-2.5 pb-2.5 flex flex-col gap-2">
 	<h1 class="sr-only">Financial Overview</h1>
 	<Header
 		activePage="overview"
@@ -368,26 +489,222 @@
             <article class="border border-border bg-panel p-2.5 flex flex-col gap-1.5">
                 <div class="text-2xs uppercase tracking-widest text-muted">All assets</div>
                 <div class="text-lg font-normal tabular-nums">{formatMoney(latestTotalBalanceMinor)}</div>
-                <div class="text-2xs uppercase tracking-widest text-muted">{historyCoverage}</div>
+                <div class="text-2xs uppercase tracking-widest text-muted break-words">{historyCoverage}</div>
             </article>
             <article class="border border-border bg-panel p-2.5 flex flex-col gap-1.5">
                 <div class="text-2xs uppercase tracking-widest text-muted">Runway assets</div>
                 <div class="text-lg font-normal tabular-nums">{formatMoney(projection?.liquidBalanceMinor)}</div>
-                <div class="text-2xs uppercase tracking-widest text-muted">{includedGroupsLabel}</div>
+                <div class="text-2xs uppercase tracking-widest text-muted break-words">{includedGroupsLabel}</div>
             </article>
 			<article class="border border-border bg-panel p-2.5 flex flex-col gap-1.5">
 				<div class="text-2xs uppercase tracking-widest text-muted">System outflow burn</div>
 				<div class="text-lg font-normal tabular-nums">{formatMoney(projection?.currentBurnMinor)}</div>
-				<div class="text-2xs uppercase tracking-widest text-muted">
-					Median over {projection?.assumptions.trailingOutflowWindowMonths ?? 0} full months · internal transfers excluded
+				<div class="text-2xs uppercase tracking-widest text-muted break-words">
+					<span class="sm:hidden">Median over {projection?.assumptions.trailingOutflowWindowMonths ?? 0} months</span>
+					<span class="hidden sm:inline">
+						Median over {projection?.assumptions.trailingOutflowWindowMonths ?? 0} full months · internal transfers excluded
+					</span>
 				</div>
 			</article>
             <article class="border border-border bg-panel p-2.5 flex flex-col gap-1.5">
                 <div class="text-2xs uppercase tracking-widest text-muted">Runway status</div>
                 <div class={`text-lg font-normal tabular-nums ${projectionStatus.toneClass}`}>{projectionStatus.label}</div>
-                <div class="text-2xs uppercase tracking-widest text-muted">{projectionStatus.detail}</div>
+                <div class="text-2xs uppercase tracking-widest text-muted break-words">
+					<span class="sm:hidden">
+						{#if currentScenario?.zeroBalanceCrossing}
+							Zero balance in {formatMonths(currentScenario.zeroBalanceCrossing.monthIndex)}
+						{:else}
+							{projectionStatus.label}
+						{/if}
+					</span>
+					<span class="hidden sm:inline">{projectionStatus.detail}</span>
+				</div>
             </article>
         </section>
+
+        <article class="border border-border bg-panel p-2.5 flex flex-col gap-3 fade-in min-w-0">
+			<header class="flex flex-col gap-1.5 xl:flex-row xl:items-end xl:justify-between">
+				<div>
+					<h2 class="font-normal text-sm uppercase tracking-widest">Domain flow</h2>
+					<div class="text-sm mt-0.5 leading-snug uppercase tracking-wider text-muted">
+						{#if domainReport}
+							{formatLongDate(domainReport.fromDate)} to {formatLongDate(domainReport.toDate)} · {formatOwnershipMode(domainReport.ownershipMode)}
+						{:else}
+							No domain report returned
+						{/if}
+					</div>
+				</div>
+				<div class="text-sm uppercase tracking-widest text-muted">
+					Unknown {unknownDomainCount} · {domainTotals.transactionCount} rows
+				</div>
+			</header>
+
+			{#if domainReport && hasDomainRows}
+					<div class="grid gap-3 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.55fr)] xl:items-start min-w-0">
+						<div class="grid gap-1.5 min-w-0">
+						<div class="hidden sm:grid sm:grid-cols-[116px_minmax(0,1fr)_210px] sm:gap-3 sm:px-1 text-2xs uppercase tracking-widest text-muted">
+							<div>Domain</div>
+							<div class="grid grid-cols-2">
+								<span>Outflow</span>
+								<span class="text-right">Inflow</span>
+							</div>
+							<div class="grid grid-cols-3 gap-1 text-right">
+								<span>In</span>
+								<span>Out</span>
+								<span>Net</span>
+							</div>
+						</div>
+
+						{#each domainFlowRows as row (row.domain)}
+							<div class="grid gap-2 border border-border-subtle bg-panel/40 p-2 sm:grid-cols-[116px_minmax(0,1fr)_210px] sm:items-center sm:gap-3 min-w-0">
+								<div class="min-w-0">
+									<div class="text-xs uppercase tracking-widest truncate">{row.domain}</div>
+									<div class="mt-0.5 text-2xs uppercase tracking-wider text-muted truncate">{row.label}</div>
+								</div>
+								<div class="min-w-0" title={`${row.label}: in ${formatMoney(row.inflowMinor)}, out ${formatMoney(row.outflowMinor)}, net ${formatMoney(row.netMinor)}`}>
+									<div class="grid grid-cols-2 h-3 border border-border-subtle bg-panel-subtle/40 overflow-hidden">
+										<div class="relative h-full border-r border-border-subtle flex items-stretch justify-end">
+											<span class="block h-full bg-error/55" style:width={row.outflowWidth}></span>
+										</div>
+										<div class="relative h-full flex items-stretch justify-start">
+											<span class="block h-full bg-success/55" style:width={row.inflowWidth}></span>
+										</div>
+									</div>
+									<div class="mt-1 grid grid-cols-2 h-1.5 overflow-hidden">
+										{#if row.netMinor < 0}
+											<div class="flex justify-end">
+												<span class={`block h-full ${row.netToneClass}`} style:width={row.netWidth}></span>
+											</div>
+											<div></div>
+										{:else}
+											<div></div>
+											<div class="flex justify-start">
+												<span class={`block h-full ${row.netToneClass}`} style:width={row.netWidth}></span>
+											</div>
+										{/if}
+									</div>
+								</div>
+								<div class="grid grid-cols-3 gap-2 text-2xs sm:text-xs tabular-nums sm:text-right">
+									<div class="min-w-0">
+										<div class="sm:hidden text-[9px] uppercase tracking-widest text-muted">In</div>
+										<div class="truncate text-success">{formatCompactMoney(row.inflowMinor)}</div>
+									</div>
+									<div class="min-w-0">
+										<div class="sm:hidden text-[9px] uppercase tracking-widest text-muted">Out</div>
+										<div class="truncate text-error">{formatCompactMoney(row.outflowMinor)}</div>
+									</div>
+									<div class="min-w-0">
+										<div class="sm:hidden text-[9px] uppercase tracking-widest text-muted">Net</div>
+										<div class={`truncate ${row.netMinor >= 0 ? "text-success" : "text-muted"}`}>
+											{formatSignedCompactMoney(row.netMinor)}
+										</div>
+									</div>
+								</div>
+							</div>
+						{/each}
+					</div>
+
+						<div class="grid gap-3 min-w-0">
+							<div class="border border-border-subtle bg-panel/40 divide-y divide-border-subtle overflow-hidden">
+							<div class="p-2 grid grid-cols-3 gap-2">
+								<div>
+									<div class="text-2xs uppercase tracking-widest text-muted">Inflow</div>
+								<div class="mt-1 text-sm tabular-nums text-success">{formatCompactMoney(domainTotals.inflowMinor)}</div>
+							</div>
+							<div>
+								<div class="text-2xs uppercase tracking-widest text-muted">Outflow</div>
+								<div class="mt-1 text-sm tabular-nums text-error">{formatCompactMoney(domainTotals.outflowMinor)}</div>
+							</div>
+							<div>
+								<div class="text-2xs uppercase tracking-widest text-muted">Net</div>
+								<div class={`mt-1 text-sm tabular-nums ${domainTotals.netMinor >= 0 ? "text-success" : "text-muted"}`}>
+									{formatSignedCompactMoney(domainTotals.netMinor)}
+								</div>
+							</div>
+						</div>
+							<div class="p-2 text-sm leading-relaxed text-muted">
+								Gross consolidated totals across configured groups for the trailing 12 months.
+							</div>
+						</div>
+							<div class="border border-border-subtle bg-panel/40 p-2 min-w-0">
+								<div class="flex items-center justify-between gap-2 text-2xs uppercase tracking-widest text-muted">
+									<span>Monthly trend</span>
+									<span>{domainTrendRows.length} months</span>
+								</div>
+								{#if hasDomainTrend}
+									<div class="mt-2 grid gap-1.5">
+										{#each domainTrendRows as row (row.month)}
+											<div class="grid grid-cols-[54px_minmax(0,1fr)_74px] gap-2 items-center text-2xs uppercase tracking-wider">
+												<div class="text-muted tabular-nums">{formatMonthYear(`${row.month}-01`)}</div>
+												<div class="min-w-0" title={`${row.month}: in ${formatMoney(row.inflowMinor)}, out ${formatMoney(row.outflowMinor)}, net ${formatMoney(row.netMinor)}`}>
+													<div class="grid grid-cols-2 h-2 border border-border-subtle bg-panel-subtle/40 overflow-hidden">
+														<div class="relative h-full border-r border-border-subtle flex items-stretch justify-end">
+															<span class="block h-full bg-error/55" style:width={row.outflowWidth}></span>
+														</div>
+														<div class="relative h-full flex items-stretch justify-start">
+															<span class="block h-full bg-success/55" style:width={row.inflowWidth}></span>
+														</div>
+													</div>
+													<div class="mt-1 grid grid-cols-2 h-1 overflow-hidden">
+														{#if row.netMinor < 0}
+															<div class="flex justify-end">
+																<span class={`block h-full ${row.netToneClass}`} style:width={row.netWidth}></span>
+															</div>
+															<div></div>
+														{:else}
+															<div></div>
+															<div class="flex justify-start">
+																<span class={`block h-full ${row.netToneClass}`} style:width={row.netWidth}></span>
+															</div>
+														{/if}
+													</div>
+												</div>
+												<div class={`text-right tabular-nums truncate ${row.netMinor >= 0 ? "text-success" : "text-muted"}`}>
+													{formatSignedCompactMoney(row.netMinor)}
+												</div>
+											</div>
+										{/each}
+									</div>
+								{:else}
+									<div class="mt-2 text-sm text-muted">No monthly domain movement in this window.</div>
+								{/if}
+							</div>
+							<div class="border border-border-subtle bg-panel/40 divide-y divide-border-subtle overflow-hidden">
+								<div class="p-2 flex items-center justify-between gap-2 text-2xs uppercase tracking-widest text-muted">
+									<span>Domain audit</span>
+									<span>Unknown {unknownDomainCount}</span>
+								</div>
+								{#if topDomainAuditRows.length > 0}
+									<div class="max-h-[220px] overflow-auto">
+										{#each topDomainAuditRows as row (row.domain)}
+											<div class="p-2 grid grid-cols-[minmax(0,1fr)_76px_82px] gap-2 items-center text-xs">
+												<div class="min-w-0">
+													<div class="uppercase tracking-widest truncate">{row.domain}</div>
+													<div class="mt-0.5 text-2xs uppercase tracking-wider text-muted truncate">{row.label}</div>
+												</div>
+												<div class="text-right tabular-nums">
+													<div>{row.transactionCount}</div>
+													<div class="text-2xs uppercase tracking-wider text-muted">rows</div>
+												</div>
+												<div class="text-right tabular-nums">
+													<div>{formatSignedCompactMoney(row.totalMinor)}</div>
+													<div class="text-2xs uppercase tracking-wider text-muted">{formatLongDate(row.latestPostedDate)}</div>
+												</div>
+											</div>
+										{/each}
+									</div>
+								{:else}
+									<div class="p-2 text-sm text-muted">No audit rows returned.</div>
+								{/if}
+							</div>
+						</div>
+					</div>
+				{:else}
+				<div class="border border-border-subtle bg-panel/40 p-4 text-sm text-muted">
+					No domain flow rows are available for the overview window.
+				</div>
+			{/if}
+		</article>
 
         <article class="border border-border bg-panel p-2.5 flex flex-col gap-3 fade-in">
 			<header class="flex flex-col gap-1.5 xl:flex-row xl:items-end xl:justify-between">

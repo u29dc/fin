@@ -4,6 +4,7 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use toml::Table;
 
+use crate::domains::{DomainDefinition, resolve_domain_catalog};
 use crate::error::{FinError, Result};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -17,6 +18,8 @@ pub struct FinConfig {
     pub groups: Option<Vec<GroupMetadata>>,
     #[serde(default, alias = "reserve")]
     pub reserves: Option<ReserveConfig>,
+    #[serde(default)]
+    pub domains: Option<Vec<DomainDefinition>>,
 }
 
 impl FinConfig {
@@ -38,8 +41,13 @@ impl FinConfig {
                 message: "banks must not be empty".to_owned(),
             });
         }
+        self.resolved_domains()?;
         self.validate_reserve_config()?;
         Ok(())
+    }
+
+    pub fn resolved_domains(&self) -> Result<Vec<DomainDefinition>> {
+        resolve_domain_catalog(self.domains.as_deref())
     }
 
     #[must_use]
@@ -868,5 +876,37 @@ amount = "Amount"
                 .default_mode,
             ReserveMode::Conservative
         );
+    }
+
+    #[test]
+    fn custom_domains_normalize_to_uppercase() {
+        let config = r#"
+[financial]
+corp_tax_rate = 0.25
+
+[[domains]]
+id = "health"
+label = "Health"
+description = "Health costs"
+
+[[accounts]]
+id = "Assets:Personal:Monzo"
+group = "personal"
+type = "asset"
+provider = "monzo"
+
+[[banks]]
+name = "monzo"
+[banks.columns]
+date = "Date"
+description = "Description"
+amount = "Amount"
+"#;
+
+        let parsed = parse_fin_config(config).expect("config parses");
+        let domains = parsed.resolved_domains().expect("domains");
+
+        assert_eq!(domains[0].id, "HEALTH");
+        assert_eq!(domains[1].id, "UNKNOWN");
     }
 }

@@ -15,10 +15,11 @@ export async function GET({ url }: { url: URL }) {
 
 	const sort = resolveSort(url.searchParams.get("sort"));
 	const direction = resolveDirection(url.searchParams.get("dir"));
+	const domain = url.searchParams.get("domain")?.trim().toUpperCase() || undefined;
 	const client = createFinApiClient();
 
 	try {
-		const list = await fetchTransactionsDataset(client, { group, sort, direction });
+		const list = await fetchTransactionsDataset(client, { group, domain, sort, direction });
 		return json({ list }, { headers: { "cache-control": "no-store" } });
 	} catch (error) {
 		return json(

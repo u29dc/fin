@@ -10,6 +10,7 @@ use crate::rules::{MatchMode, NameMappingConfig, NameMappingRule};
 pub struct SanitizeMatch {
     pub clean_description: String,
     pub category: Option<String>,
+    pub domain: Option<String>,
     pub matched: bool,
 }
 
@@ -112,6 +113,7 @@ pub fn sanitize_description(raw: &str, config: &NameMappingConfig) -> SanitizeMa
             return SanitizeMatch {
                 clean_description: rule.target.clone(),
                 category: rule.category.clone(),
+                domain: rule.domain.clone(),
                 matched: true,
             };
         }
@@ -123,6 +125,7 @@ pub fn sanitize_description(raw: &str, config: &NameMappingConfig) -> SanitizeMa
             raw.to_owned()
         },
         category: None,
+        domain: None,
         matched: false,
     }
 }

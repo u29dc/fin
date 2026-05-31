@@ -3,10 +3,11 @@ use std::collections::BTreeMap;
 use serde_json::json;
 
 use fin_sdk::{
-    BurnReportOptions, OwnershipMode, ReserveMode, TwoPoolRunwayOptions, TwoPoolScenarioKind,
-    audit_payees, group_category_breakdown, group_category_monthly_median, report_burn,
-    report_cashflow, report_health_with_mode, report_reserves_with_mode, report_runway,
-    report_summary, report_two_pool_runway, view_accounts,
+    BurnReportOptions, DomainReportOptions, OwnershipMode, ReserveMode, TwoPoolRunwayOptions,
+    TwoPoolScenarioKind, audit_payees, group_category_breakdown, group_category_monthly_median,
+    report_burn, report_cashflow, report_domains, report_health_with_mode,
+    report_reserves_with_mode, report_runway, report_summary, report_two_pool_runway,
+    view_accounts,
 };
 
 use crate::commands::{CommandFailure, CommandResult, map_fin_error, open_runtime};
@@ -525,6 +526,75 @@ pub fn run_reserves(
             .unwrap_or_else(|| format!("{} points", series.len())),
         meta: MetaExtras {
             count: Some(series.len()),
+            total: None,
+            has_more: None,
+        },
+        exit_code: ExitCode::Success,
+    })
+}
+
+pub fn run_domains(
+    db: Option<&str>,
+    include: Option<&str>,
+    months: usize,
+    from: Option<&str>,
+    to: Option<&str>,
+    ownership_mode: &str,
+) -> Result<CommandResult, CommandFailure> {
+    let runtime = open_runtime("report.domains", db, true)?;
+    let groups = include
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .collect::<Vec<_>>();
+    let ownership_mode = ownership_mode.parse::<OwnershipMode>().map_err(|message| {
+        map_fin_error(
+            "report.domains",
+            fin_sdk::FinError::InvalidInput {
+                code: "INVALID_OWNERSHIP_MODE",
+                message,
+            },
+        )
+    })?;
+    let report = report_domains(
+        runtime.connection(),
+        runtime.config(),
+        &DomainReportOptions {
+            groups,
+            ownership_mode,
+            months,
+            from: from.map(ToOwned::to_owned),
+            to: to.map(ToOwned::to_owned),
+        },
+    )
+    .map_err(|error| map_fin_error("report.domains", error))?;
+    let unknown = report
+        .domains
+        .iter()
+        .find(|row| row.domain == fin_sdk::UNKNOWN_DOMAIN_ID)
+        .map(|row| row.transaction_count)
+        .unwrap_or(0);
+
+    Ok(CommandResult {
+        tool: "report.domains",
+        data: json!({
+            "fromDate": report.from_date,
+            "toDate": report.to_date,
+            "groups": report.groups,
+            "ownershipMode": report.ownership_mode,
+            "domains": report.domains,
+            "monthlySeries": report.monthly_series,
+        }),
+        text: format!(
+            "domains {}..{} | rows={} | unknown={unknown}",
+            report.from_date,
+            report.to_date,
+            report.domains.len(),
+        ),
+        meta: MetaExtras {
+            count: Some(report.domains.len()),
             total: None,
             has_more: None,
         },

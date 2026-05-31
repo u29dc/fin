@@ -55,6 +55,7 @@ describe("createFinApiClient", () => {
 					data: {
 						groups: [],
 						accounts: {},
+						domains: [],
 						financial: {},
 						reserves: { defaultMode: "conservative", modes: {}, groups: {} },
 						configPath: "/tmp/fin-home/data/fin.config.toml",
@@ -197,6 +198,7 @@ describe("createFinApiClient", () => {
 							counterparty: "Starbucks",
 							source_file: "monzo.csv",
 							is_transfer: false,
+							domain: "PERSONAL",
 							pair_postings: [],
 						},
 						meta: { tool: "view.transactions", elapsed: 1 },
@@ -224,6 +226,7 @@ describe("createFinApiClient", () => {
 			sortField: "description",
 			sortDirection: "asc",
 			after: "opaque-token",
+			domain: "PERSONAL",
 		});
 		await client.viewTransactionDetail("posting:1");
 
@@ -234,6 +237,7 @@ describe("createFinApiClient", () => {
 		expect(calls[0]).toContain("sortField=description");
 		expect(calls[0]).toContain("sortDirection=asc");
 		expect(calls[0]).toContain("after=opaque-token");
+		expect(calls[0]).toContain("domain=PERSONAL");
 		expect(calls[1]).toContain("/v1/view/transactions/posting%3A1");
 	});
 });
@@ -245,6 +249,7 @@ describe("loadShellState", () => {
 			{ id: "personal", label: "Personal", icon: "user", taxType: "income", expenseReserveMonths: 3, defaultReserveMode: "conservative" },
 		],
 		accounts: {},
+		domains: [],
 		financial: {},
 		reserves: { defaultMode: "recurring", modes: {}, groups: {} },
 		configPath: "/tmp/fin.config.toml",
