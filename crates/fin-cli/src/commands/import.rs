@@ -25,18 +25,6 @@ pub fn run(
     })
     .map_err(|error| map_fin_error("import", error))?;
 
-    let text = format!(
-        "Results:\n  Mode: {:?}\n  Transactions parsed: {}\n  Duplicates skipped: {}\n  Replaced provider transactions: {}\n  Journal entries created: {}\n  Transfer pairs created: {}\n  Entry errors: {}\n  Archived files: {}",
-        result.mode,
-        result.total_transactions,
-        result.duplicate_transactions,
-        result.replaced_provider_transactions,
-        result.journal_entries_created,
-        result.transfer_pairs_created,
-        result.entry_errors.len(),
-        result.archived_files.len(),
-    );
-
     Ok(CommandResult {
         tool: "import",
         data: json!({
@@ -56,7 +44,6 @@ pub fn run(
             "accountsTouched": result.accounts_touched,
             "unmappedDescriptions": result.unmapped_descriptions,
         }),
-        text,
         meta: MetaExtras {
             count: Some(result.journal_entries_created),
             total: None,

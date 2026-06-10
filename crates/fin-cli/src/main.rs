@@ -7,35 +7,23 @@ mod registry;
 
 use std::time::Instant;
 
-use clap::error::ErrorKind;
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use fin_sdk::SDK_VERSION;
 
-use crate::commands::{CommandFailure, CommandResult, GlobalOptions, TextFormat};
-use crate::envelope::{emit_error, emit_success, print_text_error};
-use crate::error::{CliError, ErrorCode};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum OutputMode {
-    Json,
-    Text,
-}
+use crate::commands::{CommandFailure, CommandResult, GlobalOptions};
+use crate::envelope::{OutputFormat, emit_error, emit_success};
 
 #[derive(Parser, Debug)]
 #[command(name = "fin", version = SDK_VERSION, about = "fin rust cli")]
 struct Cli {
-    #[arg(long, global = true, help = "Output human-readable text")]
-    text: bool,
-    #[arg(long, global = true, help = "Override database path")]
-    db: Option<String>,
     #[arg(
         long,
         global = true,
-        requires = "text",
-        value_enum,
-        help = "Text output format (table|tsv)"
+        help = "Emit Toon instead of the default JSON envelope"
     )]
-    format: Option<TextFormat>,
+    toon: bool,
+    #[arg(long, global = true, help = "Override database path")]
+    db: Option<String>,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -87,7 +75,7 @@ struct ImportArgs {
 #[derive(Args, Debug)]
 struct ConfigArgs {
     #[command(subcommand)]
-    command: ConfigCommand,
+    command: Option<ConfigCommand>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -101,7 +89,7 @@ enum ConfigCommand {
 #[derive(Args, Debug)]
 struct RulesArgs {
     #[command(subcommand)]
-    command: RulesCommand,
+    command: Option<RulesCommand>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -122,7 +110,7 @@ struct RulesPathArgs {
 #[derive(Args, Debug)]
 struct SanitizeArgs {
     #[command(subcommand)]
-    command: SanitizeCommand,
+    command: Option<SanitizeCommand>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -154,7 +142,7 @@ struct SanitizeApplyArgs {
 #[derive(Args, Debug)]
 struct ViewArgs {
     #[command(subcommand)]
-    command: ViewCommand,
+    command: Option<ViewCommand>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -223,7 +211,7 @@ struct ViewVoidArgs {
 #[derive(Args, Debug)]
 struct EditArgs {
     #[command(subcommand)]
-    command: EditCommand,
+    command: Option<EditCommand>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -246,7 +234,7 @@ struct EditTransactionArgs {
 #[derive(Args, Debug)]
 struct DomainsArgs {
     #[command(subcommand)]
-    command: DomainsCommand,
+    command: Option<DomainsCommand>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -283,7 +271,7 @@ struct DomainsAuditArgs {
 #[derive(Args, Debug)]
 struct ReportArgs {
     #[command(subcommand)]
-    command: ReportCommand,
+    command: Option<ReportCommand>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -439,12 +427,16 @@ fn execute(
         Some(Command::Tools(args)) => commands::tools::run(args.name.as_deref()),
         Some(Command::Health) => commands::health::run(options),
         Some(Command::Config(config)) => match config.command {
-            ConfigCommand::Show => commands::config::run_show(),
-            ConfigCommand::Validate => commands::config::run_validate(),
+            Some(ConfigCommand::Show) => commands::config::run_show(),
+            Some(ConfigCommand::Validate) => commands::config::run_validate(),
+            None => unreachable!("config help path should return before dispatch"),
         },
         Some(Command::Rules(rules)) => match rules.command {
-            RulesCommand::Show(args) => commands::rules::run_show(args.path.as_deref()),
-            RulesCommand::Validate(args) => commands::rules::run_validate(args.path.as_deref()),
+            Some(RulesCommand::Show(args)) => commands::rules::run_show(args.path.as_deref()),
+            Some(RulesCommand::Validate(args)) => {
+                commands::rules::run_validate(args.path.as_deref())
+            }
+            None => unreachable!("rules help path should return before dispatch"),
         },
         Some(Command::Import(args)) => commands::import::run(
             args.inbox.as_deref(),
@@ -452,24 +444,25 @@ fn execute(
             args.full_export,
         ),
         Some(Command::Sanitize(sanitize)) => match sanitize.command {
-            SanitizeCommand::Discover(args) => commands::sanitize::run_discover(
+            Some(SanitizeCommand::Discover(args)) => commands::sanitize::run_discover(
                 options.db.as_deref(),
                 args.unmapped,
                 args.min,
                 args.account.as_deref(),
             ),
-            SanitizeCommand::Migrate(args) => {
+            Some(SanitizeCommand::Migrate(args)) => {
                 commands::sanitize::run_migrate(options.db.as_deref(), args.dry_run)
             }
-            SanitizeCommand::Recategorize(args) => {
+            Some(SanitizeCommand::Recategorize(args)) => {
                 commands::sanitize::run_recategorize(options.db.as_deref(), args.dry_run)
             }
+            None => unreachable!("sanitize help path should return before dispatch"),
         },
         Some(Command::View(view)) => match view.command {
-            ViewCommand::Accounts(args) => {
+            Some(ViewCommand::Accounts(args)) => {
                 commands::view::run_accounts(options.db.as_deref(), args.group.as_deref())
             }
-            ViewCommand::Transactions(args) => commands::view::run_transactions(
+            Some(ViewCommand::Transactions(args)) => commands::view::run_transactions(
                 options,
                 commands::view::TransactionViewRequest {
                     account: args.account.as_deref(),
@@ -481,37 +474,39 @@ fn execute(
                     limit: args.limit,
                 },
             ),
-            ViewCommand::Ledger(args) => commands::view::run_ledger(
+            Some(ViewCommand::Ledger(args)) => commands::view::run_ledger(
                 options.db.as_deref(),
                 args.account.as_deref(),
                 args.from.as_deref(),
                 args.to.as_deref(),
                 args.limit,
             ),
-            ViewCommand::Balance(args) => {
+            Some(ViewCommand::Balance(args)) => {
                 commands::view::run_balance(options.db.as_deref(), args.as_of.as_deref())
             }
-            ViewCommand::Void(args) => {
+            Some(ViewCommand::Void(args)) => {
                 commands::view::run_void(options.db.as_deref(), &args.id, args.dry_run)
             }
+            None => unreachable!("view help path should return before dispatch"),
         },
         Some(Command::Edit(edit)) => match edit.command {
-            EditCommand::Transaction(args) => commands::edit::run_transaction(
+            Some(EditCommand::Transaction(args)) => commands::edit::run_transaction(
                 options.db.as_deref(),
                 &args.id,
                 args.description.as_deref(),
                 args.account.as_deref(),
                 args.dry_run,
             ),
+            None => unreachable!("edit help path should return before dispatch"),
         },
         Some(Command::Domains(domains)) => match domains.command {
-            DomainsCommand::Set(args) => commands::domains::run_set(
+            Some(DomainsCommand::Set(args)) => commands::domains::run_set(
                 options.db.as_deref(),
                 &args.id,
                 &args.domain,
                 args.dry_run,
             ),
-            DomainsCommand::Audit(args) => commands::domains::run_audit(
+            Some(DomainsCommand::Audit(args)) => commands::domains::run_audit(
                 options.db.as_deref(),
                 args.from.as_deref(),
                 args.to.as_deref(),
@@ -519,9 +514,10 @@ fn execute(
                 args.limit,
                 args.min_amount,
             ),
+            None => unreachable!("domains help path should return before dispatch"),
         },
         Some(Command::Report(report)) => match report.command {
-            ReportCommand::Burn(args) => commands::report::run_burn(
+            Some(ReportCommand::Burn(args)) => commands::report::run_burn(
                 options.db.as_deref(),
                 args.include.as_deref(),
                 args.months,
@@ -530,21 +526,21 @@ fn execute(
                 args.include_partial_month,
                 &args.ownership_mode,
             ),
-            ReportCommand::Cashflow(args) => commands::report::run_cashflow(
+            Some(ReportCommand::Cashflow(args)) => commands::report::run_cashflow(
                 options.db.as_deref(),
                 &args.group,
                 args.months,
                 args.from.as_deref(),
                 args.to.as_deref(),
             ),
-            ReportCommand::Health(args) => commands::report::run_health(
+            Some(ReportCommand::Health(args)) => commands::report::run_health(
                 options.db.as_deref(),
                 &args.group,
                 args.reserve_mode.as_deref(),
                 args.from.as_deref(),
                 args.to.as_deref(),
             ),
-            ReportCommand::Runway(args) => {
+            Some(ReportCommand::Runway(args)) => {
                 commands::report::run_runway(commands::report::RunwayCommandArgs {
                     db: options.db.as_deref(),
                     group: args.group.as_deref(),
@@ -562,14 +558,14 @@ fn execute(
                     to: args.to.as_deref(),
                 })
             }
-            ReportCommand::Reserves(args) => commands::report::run_reserves(
+            Some(ReportCommand::Reserves(args)) => commands::report::run_reserves(
                 options.db.as_deref(),
                 &args.group,
                 args.reserve_mode.as_deref(),
                 args.from.as_deref(),
                 args.to.as_deref(),
             ),
-            ReportCommand::Domains(args) => commands::report::run_domains(
+            Some(ReportCommand::Domains(args)) => commands::report::run_domains(
                 options.db.as_deref(),
                 args.include.as_deref(),
                 args.months,
@@ -577,7 +573,7 @@ fn execute(
                 args.to.as_deref(),
                 &args.ownership_mode,
             ),
-            ReportCommand::Categories(args) => commands::report::run_categories(
+            Some(ReportCommand::Categories(args)) => commands::report::run_categories(
                 options.db.as_deref(),
                 &args.group,
                 &args.mode,
@@ -585,124 +581,89 @@ fn execute(
                 args.limit,
                 args.to.as_deref(),
             ),
-            ReportCommand::Audit(args) => commands::report::run_audit(
+            Some(ReportCommand::Audit(args)) => commands::report::run_audit(
                 options.db.as_deref(),
                 &args.account,
                 args.months,
                 args.limit,
                 args.to.as_deref(),
             ),
-            ReportCommand::Summary(args) => commands::report::run_summary(
+            Some(ReportCommand::Summary(args)) => commands::report::run_summary(
                 options.db.as_deref(),
                 args.months,
                 args.to.as_deref(),
             ),
+            None => unreachable!("report help path should return before dispatch"),
         },
         None => unreachable!("root help path should return before dispatch"),
     }
 }
 
-fn print_root_help() {
+fn print_help(path: &[&str]) {
     let mut command = Cli::command().subcommand_required(true);
+    for name in path {
+        let subcommand = command
+            .find_subcommand_mut(name)
+            .unwrap_or_else(|| panic!("missing help subcommand: {}", path.join(" ")))
+            .clone();
+        command = subcommand;
+    }
     command.print_help().expect("print fin root help");
     println!();
 }
 
-fn output_mode(command: Option<&Command>, text: bool) -> OutputMode {
-    if text || matches!(command, Some(Command::Start)) {
-        OutputMode::Text
+fn output_format(toon: bool) -> OutputFormat {
+    if toon {
+        OutputFormat::Toon
     } else {
-        OutputMode::Json
+        OutputFormat::Json
     }
 }
 
-fn command_supports_text_format(command: Option<&Command>) -> bool {
-    matches!(
-        command,
-        Some(Command::View(ViewArgs {
-            command: ViewCommand::Transactions(_)
-        }))
-    )
-}
-
-fn parse_error_uses_text_mode() -> bool {
-    std::env::args_os().any(|argument| argument == "--text")
+fn group_help_path(command: Option<&Command>) -> Option<&'static [&'static str]> {
+    match command {
+        Some(Command::Config(ConfigArgs { command: None })) => Some(&["config"]),
+        Some(Command::Rules(RulesArgs { command: None })) => Some(&["rules"]),
+        Some(Command::Sanitize(SanitizeArgs { command: None })) => Some(&["sanitize"]),
+        Some(Command::View(ViewArgs { command: None })) => Some(&["view"]),
+        Some(Command::Edit(EditArgs { command: None })) => Some(&["edit"]),
+        Some(Command::Domains(DomainsArgs { command: None })) => Some(&["domains"]),
+        Some(Command::Report(ReportArgs { command: None })) => Some(&["report"]),
+        _ => None,
+    }
 }
 
 fn main() {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
-        Err(error) => match error.kind() {
-            ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
-                error.print().expect("print clap help");
-                std::process::exit(error.exit_code());
-            }
-            _ if parse_error_uses_text_mode() => {
-                error.print().expect("print clap error");
-                std::process::exit(error.exit_code());
-            }
-            _ => {
-                let start = Instant::now();
-                let cli_error = CliError::new(
-                    ErrorCode::Runtime,
-                    error.to_string(),
-                    "Run `fin --help` for usage",
-                );
-                let exit_code = emit_error("cli.parse", &cli_error, start);
-                std::process::exit(exit_code.as_i32());
-            }
-        },
+        Err(error) => {
+            error.print().expect("print clap output");
+            std::process::exit(error.exit_code());
+        }
     };
     if cli.command.is_none() {
-        print_root_help();
+        print_help(&[]);
         return;
     }
-    let mode = output_mode(cli.command.as_ref(), cli.text);
-    let start = Instant::now();
-    if cli.format.is_some() && !command_supports_text_format(cli.command.as_ref()) {
-        let cli_error = CliError::new(
-            ErrorCode::Runtime,
-            "`--format` is only supported for `view transactions`",
-            "Drop `--format` or run `fin --text --format tsv view transactions ...`",
-        );
-        let exit_code = match mode {
-            OutputMode::Json => emit_error("cli.format", &cli_error, start),
-            OutputMode::Text => {
-                print_text_error(&cli_error);
-                cli_error.exit_code()
-            }
-        };
-        std::process::exit(exit_code.as_i32());
+    if let Some(path) = group_help_path(cli.command.as_ref()) {
+        print_help(path);
+        return;
     }
-    let options = GlobalOptions {
-        db: cli.db.clone(),
-        format: cli.format,
-    };
+    let format = output_format(cli.toon);
+    let start = Instant::now();
+    let options = GlobalOptions { db: cli.db.clone() };
 
     let result = execute(cli.command, &options);
-    let exit_code = match mode {
-        OutputMode::Json => match result {
-            Ok(command) => emit_success(
-                command.tool,
-                &command.data,
-                start,
-                command.meta,
-                command.exit_code,
-            ),
-            Err(failure) => emit_error(failure.tool, &failure.error, start),
-        },
-        OutputMode::Text => match result {
-            Ok(command) => {
-                if !command.text.trim().is_empty() {
-                    println!("{}", command.text);
-                }
-                command.exit_code
-            }
-            Err(failure) => {
-                print_text_error(&failure.error);
-                failure.error.exit_code()
-            }
-        },
+    let exit_code = match result {
+        Ok(command) => emit_success(
+            command.tool,
+            &command.data,
+            start,
+            command.meta,
+            command.exit_code,
+            format,
+        ),
+        Err(failure) => emit_error(failure.tool, &failure.error, start, format),
     };
 
     std::process::exit(exit_code.as_i32());

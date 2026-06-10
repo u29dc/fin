@@ -31,10 +31,6 @@ pub fn run_set(
             "domain": result.domain,
             "dryRun": result.dry_run,
         }),
-        text: format!(
-            "{}: {} -> {} | dry-run={}",
-            result.journal_entry_id, result.previous_domain, result.domain, result.dry_run
-        ),
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     })
@@ -73,7 +69,6 @@ pub fn run_audit(
             "domains": rows,
             "unknownCount": unknown,
         }),
-        text: format!("{} domains | unknown={unknown}", rows.len()),
         meta: MetaExtras {
             count: Some(rows.len()),
             total: None,

@@ -1,1 +1,1 @@
-pub use fin_sdk::contracts::{ToolMeta, global_flags, tool_registry};
+pub use fin_sdk::contracts::{global_flags, tool_registry};

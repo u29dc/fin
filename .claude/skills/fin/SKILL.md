@@ -28,7 +28,7 @@ Launch terminal UI when interactive exploration is useful:
     "$HOME/.tools/fin/fin" start
 
 Non-interactive commands emit one JSON envelope to stdout by default.
-Use `--text` only when a human-readable view is explicitly needed.
+Use `--toon` only when the same structured envelope is useful in Toon form.
 Treat stderr as logs/errors only.
 Bare `"$HOME/.tools/fin/fin"` prints clap help; it does not emit JSON.
 `"$HOME/.tools/fin/fin" start` is interactive-only.

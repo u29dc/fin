@@ -33,6 +33,30 @@ impl ErrorCode {
     }
 }
 
+fn normalize_error_code(code: &str) -> String {
+    match code {
+        "INTERNAL" | "INTERNAL_ERROR" => return "internal_error".to_owned(),
+        "RUNTIME_ERROR" => return "runtime_error".to_owned(),
+        "SERIALIZATION_ERROR" => return "serialization_error".to_owned(),
+        _ => {}
+    }
+
+    let mut normalized = String::with_capacity(code.len());
+    let mut previous_was_underscore = false;
+    for ch in code.chars() {
+        if ch == '-' || ch == '_' || ch.is_whitespace() {
+            if !previous_was_underscore && !normalized.is_empty() {
+                normalized.push('_');
+                previous_was_underscore = true;
+            }
+        } else {
+            normalized.extend(ch.to_lowercase());
+            previous_was_underscore = false;
+        }
+    }
+    normalized.trim_matches('_').to_owned()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
 pub enum ExitCode {
@@ -72,7 +96,11 @@ impl CliError {
     }
 
     pub fn payload(&self) -> ErrorPayload {
-        ErrorPayload::new(self.code.as_str(), &self.message, &self.hint)
+        ErrorPayload::new(
+            normalize_error_code(self.code.as_str()),
+            &self.message,
+            &self.hint,
+        )
     }
 
     pub const fn exit_code(&self) -> ExitCode {

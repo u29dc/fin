@@ -59,7 +59,6 @@ fn map_start_result(program: &Path, exit_status: i32) -> Result<CommandResult, C
             "binary": binary,
             "exitCode": exit_status,
         }),
-        text: format!("binary={binary} exitCode={exit_status}"),
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     })
@@ -91,7 +90,6 @@ mod tests {
         let command = result.expect("expected success");
         assert_eq!(command.tool, "tui.start");
         assert_eq!(command.exit_code, ExitCode::Success);
-        assert_eq!(command.text, "binary=fin-tui exitCode=0");
         assert_eq!(command.data["binary"], "fin-tui");
         assert_eq!(command.data["exitCode"], 0);
     }

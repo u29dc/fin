@@ -247,17 +247,12 @@ fn flag(name: &str, description: &str, required: bool) -> ParameterMeta {
 pub fn global_flags() -> Vec<GlobalFlag> {
     vec![
         GlobalFlag {
-            name: "--text".to_string(),
-            description: "Output human-readable text instead of the default JSON envelope"
-                .to_string(),
+            name: "--toon".to_string(),
+            description: "Emit Toon instead of the default JSON envelope".to_string(),
         },
         GlobalFlag {
             name: "--db".to_string(),
             description: "Override database path".to_string(),
-        },
-        GlobalFlag {
-            name: "--format".to_string(),
-            description: "Text output format (table|tsv); requires --text".to_string(),
         },
     ]
 }
@@ -288,7 +283,14 @@ pub fn tool_registry() -> Vec<ToolMeta> {
                 required: false,
                 description: "Tool name to inspect in detail".to_owned(),
             }],
-            &["globalFlags", "tool", "tools", "version"],
+            &[
+                "defaultOutputFormat",
+                "globalFlags",
+                "outputFormats",
+                "tool",
+                "tools",
+                "version",
+            ],
         ),
         tool(
             "version",

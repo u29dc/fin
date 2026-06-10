@@ -1,28 +1,14 @@
 {
+  "ok": true,
   "data": {
-    "globalFlags": [
-      {
-        "description": "Output human-readable text instead of the default JSON envelope",
-        "name": "--text"
-      },
-      {
-        "description": "Override database path",
-        "name": "--db"
-      },
-      {
-        "description": "Text output format (table|tsv); requires --text",
-        "name": "--format"
-      }
-    ],
+    "version": "0.1.0",
     "tools": [
       {
-        "category": "config",
-        "command": "fin config show",
-        "description": "Show parsed configuration",
-        "example": "fin config show",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "config.show",
+        "command": "fin config show",
+        "category": "config",
+        "description": "Show parsed configuration",
+        "parameters": [],
         "outputFields": [
           "groups",
           "accounts",
@@ -31,167 +17,180 @@
           "reserves",
           "configPath"
         ],
-        "parameters": [],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin config show"
       },
       {
-        "category": "config",
-        "command": "fin config validate",
-        "description": "Validate config file",
-        "example": "fin config validate",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "config.validate",
+        "command": "fin config validate",
+        "category": "config",
+        "description": "Validate config file",
+        "parameters": [],
         "outputFields": [
           "valid",
           "errors",
           "configPath"
         ],
-        "parameters": [],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin config validate"
       },
       {
-        "category": "domains",
-        "command": "fin domains audit",
-        "description": "Summarize transaction domain coverage and unresolved rows",
-        "example": "fin domains audit --limit=50",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "domains.audit",
+        "command": "fin domains audit",
+        "category": "domains",
+        "description": "Summarize transaction domain coverage and unresolved rows",
+        "parameters": [
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          },
+          {
+            "name": "--group",
+            "type": "string",
+            "required": false,
+            "description": "Filter group id"
+          },
+          {
+            "name": "--limit",
+            "type": "string",
+            "required": false,
+            "description": "Maximum domain rows"
+          },
+          {
+            "name": "--min-amount",
+            "type": "string",
+            "required": false,
+            "description": "Minimum absolute amount in minor units"
+          }
+        ],
         "outputFields": [
           "domains",
           "unknownCount"
         ],
-        "parameters": [
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Filter group id",
-            "name": "--group",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Maximum domain rows",
-            "name": "--limit",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Minimum absolute amount in minor units",
-            "name": "--min-amount",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin domains audit --limit=50"
       },
       {
-        "category": "domains",
-        "command": "fin domains set",
-        "description": "Set one journal entry domain",
-        "example": "fin domains set <id> --domain=HOUSEHOLD --dry-run",
-        "idempotent": false,
-        "interactiveOnly": false,
         "name": "domains.set",
+        "command": "fin domains set",
+        "category": "domains",
+        "description": "Set one journal entry domain",
+        "parameters": [
+          {
+            "name": "<id>",
+            "type": "string",
+            "required": true,
+            "description": "Journal entry id"
+          },
+          {
+            "name": "--domain",
+            "type": "string",
+            "required": true,
+            "description": "Domain id such as HOUSEHOLD"
+          },
+          {
+            "name": "--dry-run",
+            "type": "string",
+            "required": false,
+            "description": "Preview only"
+          }
+        ],
         "outputFields": [
           "journalEntryId",
           "previousDomain",
           "domain",
           "dryRun"
         ],
-        "parameters": [
-          {
-            "description": "Journal entry id",
-            "name": "<id>",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "Domain id such as HOUSEHOLD",
-            "name": "--domain",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "Preview only",
-            "name": "--dry-run",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": false,
         "readOnly": false,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin domains set <id> --domain=HOUSEHOLD --dry-run"
       },
       {
-        "category": "edit",
-        "command": "fin edit transaction",
-        "description": "Edit transaction description/account",
-        "example": "fin edit transaction <id> --description=...",
-        "idempotent": false,
-        "interactiveOnly": false,
         "name": "edit.transaction",
+        "command": "fin edit transaction",
+        "category": "edit",
+        "description": "Edit transaction description/account",
+        "parameters": [
+          {
+            "name": "<id>",
+            "type": "string",
+            "required": true,
+            "description": "Journal entry id"
+          },
+          {
+            "name": "--description",
+            "type": "string",
+            "required": false,
+            "description": "New description"
+          },
+          {
+            "name": "--account",
+            "type": "string",
+            "required": false,
+            "description": "New expense account id"
+          },
+          {
+            "name": "--dry-run",
+            "type": "string",
+            "required": false,
+            "description": "Preview only"
+          }
+        ],
         "outputFields": [
           "entryId",
           "dryRun",
           "accountCreated",
           "changes"
         ],
-        "parameters": [
-          {
-            "description": "Journal entry id",
-            "name": "<id>",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "New description",
-            "name": "--description",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "New expense account id",
-            "name": "--account",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Preview only",
-            "name": "--dry-run",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": false,
         "readOnly": false,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin edit transaction <id> --description=..."
       },
       {
-        "category": "import",
-        "command": "fin import",
-        "description": "Import transactions from inbox",
-        "example": "fin import",
-        "idempotent": false,
-        "interactiveOnly": false,
         "name": "import",
+        "command": "fin import",
+        "category": "import",
+        "description": "Import transactions from inbox",
+        "parameters": [
+          {
+            "name": "--inbox",
+            "type": "string",
+            "required": false,
+            "description": "Override inbox directory"
+          },
+          {
+            "name": "--full-export",
+            "type": "string",
+            "required": false,
+            "description": "Treat processed files as full account exports and replace provider-backed rows for touched accounts"
+          }
+        ],
         "outputFields": [
           "mode",
           "processedFiles",
@@ -209,74 +208,98 @@
           "accountsTouched",
           "unmappedDescriptions"
         ],
-        "parameters": [
-          {
-            "description": "Override inbox directory",
-            "name": "--inbox",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Treat processed files as full account exports and replace provider-backed rows for touched accounts",
-            "name": "--full-export",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": false,
         "readOnly": false,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin import"
       },
       {
-        "category": "report",
-        "command": "fin report audit",
-        "description": "Payee drill-down for expense account",
-        "example": "fin report audit --account=Expenses:Uncategorized",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.audit",
+        "command": "fin report audit",
+        "category": "report",
+        "description": "Payee drill-down for expense account",
+        "parameters": [
+          {
+            "name": "--account",
+            "type": "string",
+            "required": true,
+            "description": "Expense account id"
+          },
+          {
+            "name": "--months",
+            "type": "string",
+            "required": false,
+            "description": "Months window"
+          },
+          {
+            "name": "--limit",
+            "type": "string",
+            "required": false,
+            "description": "Max rows"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          }
+        ],
         "outputFields": [
           "payees",
           "total"
         ],
-        "parameters": [
-          {
-            "description": "Expense account id",
-            "name": "--account",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "Months window",
-            "name": "--months",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Max rows",
-            "name": "--limit",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report audit --account=Expenses:Uncategorized"
       },
       {
-        "category": "report",
-        "command": "fin report burn",
-        "description": "Burn-safe outflow classification across selected groups",
-        "example": "fin report burn --include=business,personal,joint --months=6 --ownership-mode=user-share",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.burn",
+        "command": "fin report burn",
+        "category": "report",
+        "description": "Burn-safe outflow classification across selected groups",
+        "parameters": [
+          {
+            "name": "--include",
+            "type": "string",
+            "required": false,
+            "description": "Groups csv; defaults to all configured groups"
+          },
+          {
+            "name": "--months",
+            "type": "string",
+            "required": false,
+            "description": "Months window"
+          },
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          },
+          {
+            "name": "--include-partial-month",
+            "type": "string",
+            "required": false,
+            "description": "Include the current partial month in trailing month windows"
+          },
+          {
+            "name": "--ownership-mode",
+            "type": "string",
+            "required": false,
+            "description": "gross|user-share"
+          }
+        ],
         "outputFields": [
           "fromDate",
           "toDate",
@@ -296,147 +319,141 @@
           "monthlySeries",
           "confidence"
         ],
-        "parameters": [
-          {
-            "description": "Groups csv; defaults to all configured groups",
-            "name": "--include",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Months window",
-            "name": "--months",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Include the current partial month in trailing month windows",
-            "name": "--include-partial-month",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "gross|user-share",
-            "name": "--ownership-mode",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report burn --include=business,personal,joint --months=6 --ownership-mode=user-share"
       },
       {
-        "category": "report",
-        "command": "fin report cashflow",
-        "description": "Monthly cashflow series",
-        "example": "fin report cashflow --group=personal --months=6",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.cashflow",
+        "command": "fin report cashflow",
+        "category": "report",
+        "description": "Monthly cashflow series",
+        "parameters": [
+          {
+            "name": "--group",
+            "type": "string",
+            "required": true,
+            "description": "Group id"
+          },
+          {
+            "name": "--months",
+            "type": "string",
+            "required": false,
+            "description": "Months window"
+          },
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          }
+        ],
         "outputFields": [
           "series",
           "totals"
         ],
-        "parameters": [
-          {
-            "description": "Group id",
-            "name": "--group",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "Months window",
-            "name": "--months",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report cashflow --group=personal --months=6"
       },
       {
-        "category": "report",
-        "command": "fin report categories",
-        "description": "Category breakdown or monthly median",
-        "example": "fin report categories --group=personal --mode=breakdown",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.categories",
+        "command": "fin report categories",
+        "category": "report",
+        "description": "Category breakdown or monthly median",
+        "parameters": [
+          {
+            "name": "--group",
+            "type": "string",
+            "required": true,
+            "description": "Group id"
+          },
+          {
+            "name": "--mode",
+            "type": "string",
+            "required": false,
+            "description": "breakdown|median"
+          },
+          {
+            "name": "--months",
+            "type": "string",
+            "required": false,
+            "description": "Months window"
+          },
+          {
+            "name": "--limit",
+            "type": "string",
+            "required": false,
+            "description": "Max rows"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          }
+        ],
         "outputFields": [
           "categories",
           "estimatedMonthly",
           "total"
         ],
-        "parameters": [
-          {
-            "description": "Group id",
-            "name": "--group",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "breakdown|median",
-            "name": "--mode",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Months window",
-            "name": "--months",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Max rows",
-            "name": "--limit",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report categories --group=personal --mode=breakdown"
       },
       {
-        "category": "report",
-        "command": "fin report domains",
-        "description": "High-level semantic domain report across selected groups",
-        "example": "fin report domains --include=business,personal,joint --months=12",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.domains",
+        "command": "fin report domains",
+        "category": "report",
+        "description": "High-level semantic domain report across selected groups",
+        "parameters": [
+          {
+            "name": "--include",
+            "type": "string",
+            "required": false,
+            "description": "Groups csv; defaults to all configured groups"
+          },
+          {
+            "name": "--months",
+            "type": "string",
+            "required": false,
+            "description": "Months window"
+          },
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          },
+          {
+            "name": "--ownership-mode",
+            "type": "string",
+            "required": false,
+            "description": "gross|user-share"
+          }
+        ],
         "outputFields": [
           "fromDate",
           "toDate",
@@ -445,50 +462,44 @@
           "domains",
           "monthlySeries"
         ],
-        "parameters": [
-          {
-            "description": "Groups csv; defaults to all configured groups",
-            "name": "--include",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Months window",
-            "name": "--months",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "gross|user-share",
-            "name": "--ownership-mode",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report domains --include=business,personal,joint --months=12"
       },
       {
-        "category": "report",
-        "command": "fin report health",
-        "description": "Financial health series",
-        "example": "fin report health --group=personal",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.health",
+        "command": "fin report health",
+        "category": "report",
+        "description": "Financial health series",
+        "parameters": [
+          {
+            "name": "--group",
+            "type": "string",
+            "required": true,
+            "description": "Group id"
+          },
+          {
+            "name": "--reserve-mode",
+            "type": "string",
+            "required": false,
+            "description": "conservative|recurring|aggressive"
+          },
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          }
+        ],
         "outputFields": [
           "reserveMode",
           "expenseReserveBasisKind",
@@ -502,44 +513,44 @@
           "series",
           "latest"
         ],
-        "parameters": [
-          {
-            "description": "Group id",
-            "name": "--group",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "conservative|recurring|aggressive",
-            "name": "--reserve-mode",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report health --group=personal"
       },
       {
-        "category": "report",
-        "command": "fin report reserves",
-        "description": "Reserve breakdown series",
-        "example": "fin report reserves --group=business",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.reserves",
+        "command": "fin report reserves",
+        "category": "report",
+        "description": "Reserve breakdown series",
+        "parameters": [
+          {
+            "name": "--group",
+            "type": "string",
+            "required": true,
+            "description": "Group id"
+          },
+          {
+            "name": "--reserve-mode",
+            "type": "string",
+            "required": false,
+            "description": "conservative|recurring|aggressive"
+          },
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          }
+        ],
         "outputFields": [
           "reserveMode",
           "expenseReserveBasisKind",
@@ -552,44 +563,98 @@
           "series",
           "latest"
         ],
-        "parameters": [
-          {
-            "description": "Group id",
-            "name": "--group",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "conservative|recurring|aggressive",
-            "name": "--reserve-mode",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report reserves --group=business"
       },
       {
-        "category": "report",
-        "command": "fin report runway",
-        "description": "Historical or two-pool runway report",
-        "example": "fin report runway --mode=two-pool --months=12 --ownership-mode=user-share",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.runway",
+        "command": "fin report runway",
+        "category": "report",
+        "description": "Historical or two-pool runway report",
+        "parameters": [
+          {
+            "name": "--group",
+            "type": "string",
+            "required": false,
+            "description": "Group id"
+          },
+          {
+            "name": "--consolidated",
+            "type": "string",
+            "required": false,
+            "description": "Consolidated mode"
+          },
+          {
+            "name": "--include",
+            "type": "string",
+            "required": false,
+            "description": "Groups csv for consolidated"
+          },
+          {
+            "name": "--months",
+            "type": "string",
+            "required": false,
+            "description": "Trailing months for two-pool burn baseline"
+          },
+          {
+            "name": "--mode",
+            "type": "string",
+            "required": false,
+            "description": "historical|two-pool"
+          },
+          {
+            "name": "--scenario",
+            "type": "string",
+            "required": false,
+            "description": "config|tax-efficient|custom"
+          },
+          {
+            "name": "--ownership-mode",
+            "type": "string",
+            "required": false,
+            "description": "gross|user-share for two-pool mode"
+          },
+          {
+            "name": "--reserve-mode",
+            "type": "string",
+            "required": false,
+            "description": "conservative|recurring|aggressive for reserve-aware runway modes"
+          },
+          {
+            "name": "--salary-monthly-minor",
+            "type": "string",
+            "required": false,
+            "description": "Override salary draw for two-pool mode"
+          },
+          {
+            "name": "--dividends-monthly-minor",
+            "type": "string",
+            "required": false,
+            "description": "Override dividend draw for two-pool mode"
+          },
+          {
+            "name": "--include-joint-expenses",
+            "type": "string",
+            "required": false,
+            "description": "true|false override for whether joint recurring burn is counted in two-pool mode"
+          },
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          }
+        ],
         "outputFields": [
           "mode",
           "reserveMode",
@@ -599,98 +664,32 @@
           "latest",
           "twoPool"
         ],
-        "parameters": [
-          {
-            "description": "Group id",
-            "name": "--group",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Consolidated mode",
-            "name": "--consolidated",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Groups csv for consolidated",
-            "name": "--include",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Trailing months for two-pool burn baseline",
-            "name": "--months",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "historical|two-pool",
-            "name": "--mode",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "config|tax-efficient|custom",
-            "name": "--scenario",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "gross|user-share for two-pool mode",
-            "name": "--ownership-mode",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "conservative|recurring|aggressive for reserve-aware runway modes",
-            "name": "--reserve-mode",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Override salary draw for two-pool mode",
-            "name": "--salary-monthly-minor",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Override dividend draw for two-pool mode",
-            "name": "--dividends-monthly-minor",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "true|false override for whether joint recurring burn is counted in two-pool mode",
-            "name": "--include-joint-expenses",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report runway --mode=two-pool --months=12 --ownership-mode=user-share"
       },
       {
-        "category": "report",
-        "command": "fin report summary",
-        "description": "Comprehensive summary payload",
-        "example": "fin report summary",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "report.summary",
+        "command": "fin report summary",
+        "category": "report",
+        "description": "Comprehensive summary payload",
+        "parameters": [
+          {
+            "name": "--months",
+            "type": "string",
+            "required": false,
+            "description": "Months window"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          }
+        ],
         "outputFields": [
           "generatedAt",
           "periodMonths",
@@ -699,32 +698,26 @@
           "consolidated",
           "balanceSheet"
         ],
-        "parameters": [
-          {
-            "description": "Months window",
-            "name": "--months",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin report summary"
       },
       {
-        "category": "rules",
-        "command": "fin rules show",
-        "description": "Show merged rules metadata",
-        "example": "fin rules show",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "rules.show",
+        "command": "fin rules show",
+        "category": "rules",
+        "description": "Show merged rules metadata",
+        "parameters": [
+          {
+            "name": "--path",
+            "type": "string",
+            "required": false,
+            "description": "Override rules path"
+          }
+        ],
         "outputFields": [
           "rulesPath",
           "externalLoaded",
@@ -733,26 +726,26 @@
           "warnOnUnmapped",
           "fallbackToRaw"
         ],
-        "parameters": [
-          {
-            "description": "Override rules path",
-            "name": "--path",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin rules show"
       },
       {
-        "category": "rules",
-        "command": "fin rules validate",
-        "description": "Validate JSON rules file",
-        "example": "fin rules validate",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "rules.validate",
+        "command": "fin rules validate",
+        "category": "rules",
+        "description": "Validate JSON rules file",
+        "parameters": [
+          {
+            "name": "--path",
+            "type": "string",
+            "required": false,
+            "description": "Override rules path"
+          }
+        ],
         "outputFields": [
           "valid",
           "errors",
@@ -761,212 +754,214 @@
           "ruleCount",
           "domainRuleCount"
         ],
-        "parameters": [
-          {
-            "description": "Override rules path",
-            "name": "--path",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin rules validate"
       },
       {
-        "category": "sanitize",
-        "command": "fin sanitize discover",
-        "description": "Discover description patterns",
-        "example": "fin sanitize discover --unmapped",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "sanitize.discover",
+        "command": "fin sanitize discover",
+        "category": "sanitize",
+        "description": "Discover description patterns",
+        "parameters": [
+          {
+            "name": "--unmapped",
+            "type": "string",
+            "required": false,
+            "description": "Only include unmapped descriptions"
+          },
+          {
+            "name": "--min",
+            "type": "string",
+            "required": false,
+            "description": "Minimum occurrences"
+          },
+          {
+            "name": "--account",
+            "type": "string",
+            "required": false,
+            "description": "Filter account id"
+          }
+        ],
         "outputFields": [
           "descriptions",
           "count"
         ],
-        "parameters": [
-          {
-            "description": "Only include unmapped descriptions",
-            "name": "--unmapped",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Minimum occurrences",
-            "name": "--min",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Filter account id",
-            "name": "--account",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
-        "readOnly": true,
-        "supportsJson": true
-      },
-      {
-        "category": "sanitize",
-        "command": "fin sanitize migrate",
-        "description": "Apply description sanitization rules",
-        "example": "fin sanitize migrate --dry-run",
-        "idempotent": false,
-        "interactiveOnly": false,
-        "name": "sanitize.migrate",
-        "outputFields": [
-          "plan",
-          "result"
-        ],
-        "parameters": [
-          {
-            "description": "Preview changes only",
-            "name": "--dry-run",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
-        "readOnly": false,
-        "supportsJson": true
-      },
-      {
-        "category": "sanitize",
-        "command": "fin sanitize recategorize",
-        "description": "Recategorize uncategorized postings",
-        "example": "fin sanitize recategorize --dry-run",
-        "idempotent": false,
-        "interactiveOnly": false,
-        "name": "sanitize.recategorize",
-        "outputFields": [
-          "plan",
-          "result"
-        ],
-        "parameters": [
-          {
-            "description": "Preview changes only",
-            "name": "--dry-run",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
-        "readOnly": false,
-        "supportsJson": true
-      },
-      {
-        "category": "system",
-        "command": "fin health",
-        "description": "Check prerequisites and local runtime health",
-        "example": "fin health",
         "idempotent": true,
+        "readOnly": true,
+        "supportsJson": true,
         "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin sanitize discover --unmapped"
+      },
+      {
+        "name": "sanitize.migrate",
+        "command": "fin sanitize migrate",
+        "category": "sanitize",
+        "description": "Apply description sanitization rules",
+        "parameters": [
+          {
+            "name": "--dry-run",
+            "type": "string",
+            "required": false,
+            "description": "Preview changes only"
+          }
+        ],
+        "outputFields": [
+          "plan",
+          "result"
+        ],
+        "idempotent": false,
+        "readOnly": false,
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin sanitize migrate --dry-run"
+      },
+      {
+        "name": "sanitize.recategorize",
+        "command": "fin sanitize recategorize",
+        "category": "sanitize",
+        "description": "Recategorize uncategorized postings",
+        "parameters": [
+          {
+            "name": "--dry-run",
+            "type": "string",
+            "required": false,
+            "description": "Preview changes only"
+          }
+        ],
+        "outputFields": [
+          "plan",
+          "result"
+        ],
+        "idempotent": false,
+        "readOnly": false,
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin sanitize recategorize --dry-run"
+      },
+      {
         "name": "health",
+        "command": "fin health",
+        "category": "system",
+        "description": "Check prerequisites and local runtime health",
+        "parameters": [],
         "outputFields": [
           "checks",
           "status",
           "summary"
         ],
-        "parameters": [],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin health"
       },
       {
-        "category": "system",
-        "command": "fin tools",
-        "description": "Capability discovery and contract metadata",
-        "example": "fin tools",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "tools",
+        "command": "fin tools",
+        "category": "system",
+        "description": "Capability discovery and contract metadata",
+        "parameters": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": false,
+            "description": "Tool name to inspect in detail"
+          }
+        ],
         "outputFields": [
+          "defaultOutputFormat",
           "globalFlags",
+          "outputFormats",
           "tool",
           "tools",
           "version"
         ],
-        "parameters": [
-          {
-            "description": "Tool name to inspect in detail",
-            "name": "name",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin tools"
       },
       {
-        "category": "system",
-        "command": "fin version",
-        "description": "Print version and sdk identity",
-        "example": "fin version",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "version",
+        "command": "fin version",
+        "category": "system",
+        "description": "Print version and sdk identity",
+        "parameters": [],
         "outputFields": [
           "sdk",
           "tool"
         ],
-        "parameters": [],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin version"
       },
       {
-        "category": "tui",
-        "command": "fin start",
-        "description": "Launch fin terminal UI (interactive only)",
-        "example": "fin start",
-        "idempotent": true,
-        "interactiveOnly": true,
         "name": "tui.start",
+        "command": "fin start",
+        "category": "tui",
+        "description": "Launch fin terminal UI (interactive only)",
+        "parameters": [],
         "outputFields": [
           "binary",
           "exitCode"
         ],
-        "parameters": [],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": false,
-        "supportsJson": false
+        "supportsJson": false,
+        "interactiveOnly": true,
+        "rateLimit": null,
+        "example": "fin start"
       },
       {
-        "category": "view",
-        "command": "fin view accounts",
-        "description": "List accounts with balances",
-        "example": "fin view accounts --group=personal",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "view.accounts",
+        "command": "fin view accounts",
+        "category": "view",
+        "description": "List accounts with balances",
+        "parameters": [
+          {
+            "name": "--group",
+            "type": "string",
+            "required": false,
+            "description": "Filter by group"
+          }
+        ],
         "outputFields": [
           "accounts",
           "total"
         ],
-        "parameters": [
-          {
-            "description": "Filter by group",
-            "name": "--group",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin view accounts --group=personal"
       },
       {
-        "category": "view",
-        "command": "fin view balance",
-        "description": "Show balance sheet",
-        "example": "fin view balance",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "view.balance",
+        "command": "fin view balance",
+        "category": "view",
+        "description": "Show balance sheet",
+        "parameters": [
+          {
+            "name": "--as-of",
+            "type": "string",
+            "required": false,
+            "description": "As-of date YYYY-MM-DD"
+          }
+        ],
         "outputFields": [
           "assets",
           "liabilities",
@@ -976,160 +971,168 @@
           "netWorth",
           "netIncome"
         ],
-        "parameters": [
-          {
-            "description": "As-of date YYYY-MM-DD",
-            "name": "--as-of",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin view balance"
       },
       {
-        "category": "view",
-        "command": "fin view ledger",
-        "description": "Query journal entries with postings",
-        "example": "fin view ledger --limit=50",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "view.ledger",
+        "command": "fin view ledger",
+        "category": "view",
+        "description": "Query journal entries with postings",
+        "parameters": [
+          {
+            "name": "--account",
+            "type": "string",
+            "required": false,
+            "description": "Filter account id"
+          },
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          },
+          {
+            "name": "--limit",
+            "type": "string",
+            "required": false,
+            "description": "Maximum rows"
+          }
+        ],
         "outputFields": [
           "entries",
           "count",
           "total"
         ],
-        "parameters": [
-          {
-            "description": "Filter account id",
-            "name": "--account",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Maximum rows",
-            "name": "--limit",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin view ledger --limit=50"
       },
       {
-        "category": "view",
-        "command": "fin view transactions",
-        "description": "Query transactions",
-        "example": "fin view transactions --group=personal --limit=50",
-        "idempotent": true,
-        "interactiveOnly": false,
         "name": "view.transactions",
+        "command": "fin view transactions",
+        "category": "view",
+        "description": "Query transactions",
+        "parameters": [
+          {
+            "name": "--account",
+            "type": "string",
+            "required": false,
+            "description": "Filter account id"
+          },
+          {
+            "name": "--group",
+            "type": "string",
+            "required": false,
+            "description": "Filter group id"
+          },
+          {
+            "name": "--from",
+            "type": "string",
+            "required": false,
+            "description": "Start date YYYY-MM-DD"
+          },
+          {
+            "name": "--to",
+            "type": "string",
+            "required": false,
+            "description": "End date YYYY-MM-DD"
+          },
+          {
+            "name": "--domain",
+            "type": "string",
+            "required": false,
+            "description": "Filter uppercase domain id"
+          },
+          {
+            "name": "--search",
+            "type": "string",
+            "required": false,
+            "description": "Description search"
+          },
+          {
+            "name": "--limit",
+            "type": "string",
+            "required": false,
+            "description": "Maximum rows"
+          }
+        ],
         "outputFields": [
           "transactions",
           "count"
         ],
-        "parameters": [
-          {
-            "description": "Filter account id",
-            "name": "--account",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Filter group id",
-            "name": "--group",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Start date YYYY-MM-DD",
-            "name": "--from",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "End date YYYY-MM-DD",
-            "name": "--to",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Filter uppercase domain id",
-            "name": "--domain",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Description search",
-            "name": "--search",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "description": "Maximum rows",
-            "name": "--limit",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": true,
         "readOnly": true,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin view transactions --group=personal --limit=50"
       },
       {
-        "category": "view",
-        "command": "fin view void",
-        "description": "Create reversing journal entry",
-        "example": "fin view void <id>",
-        "idempotent": false,
-        "interactiveOnly": false,
         "name": "view.void",
+        "command": "fin view void",
+        "category": "view",
+        "description": "Create reversing journal entry",
+        "parameters": [
+          {
+            "name": "<id>",
+            "type": "string",
+            "required": true,
+            "description": "Journal entry id"
+          },
+          {
+            "name": "--dry-run",
+            "type": "string",
+            "required": false,
+            "description": "Preview only"
+          }
+        ],
         "outputFields": [
           "originalEntryId",
           "voidEntryId",
           "postingsReversed",
           "dryRun"
         ],
-        "parameters": [
-          {
-            "description": "Journal entry id",
-            "name": "<id>",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "description": "Preview only",
-            "name": "--dry-run",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "rateLimit": null,
+        "idempotent": false,
         "readOnly": false,
-        "supportsJson": true
+        "supportsJson": true,
+        "interactiveOnly": false,
+        "rateLimit": null,
+        "example": "fin view void <id>"
       }
     ],
-    "version": "0.1.0"
+    "globalFlags": [
+      {
+        "name": "--toon",
+        "description": "Emit Toon instead of the default JSON envelope"
+      },
+      {
+        "name": "--db",
+        "description": "Override database path"
+      }
+    ],
+    "outputFormats": [
+      "json",
+      "toon"
+    ],
+    "defaultOutputFormat": "json"
   },
   "meta": {
-    "count": 29,
+    "tool": "tools",
     "elapsed": 0,
-    "tool": "tools"
-  },
-  "ok": true
+    "count": 29
+  }
 }

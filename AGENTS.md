@@ -14,7 +14,7 @@
 .
 ├── crates/
 │   ├── fin-sdk/            core finance logic, config, db, rules, fixtures
-│   ├── fin-cli/            clap CLI and JSON/text envelope surface
+│   ├── fin-cli/            clap CLI and JSON/Toon envelope surface
 │   ├── fin-api/            read-only axum daemon over fin-sdk
 │   └── fin-tui/            ratatui app using shared SDK read models
 ├── packages/web/           SvelteKit dashboard backed by fin-api
@@ -58,7 +58,7 @@
 - [`crates/fin-api/src/api.rs`](crates/fin-api/src/api.rs): read-only HTTP JSON surface over SDK read models. `/__probe` is the probe exception; everything else follows the envelope contract and exposes config, rules, sanitize discovery, views, reports, and dashboard endpoints.
 - [`crates/fin-tui/src/fetch/loaders.rs`](crates/fin-tui/src/fetch/loaders.rs): reads directly from SDK runtime/context. Cache keys include route plus context; do not collapse them to route-only keys.
 - [`packages/web/src/lib/server/`](packages/web/src/lib/server/): server-only transport and mapping layer for `fin-api`. The web package must not query SQLite directly and must not recreate business logic already present in Rust.
-- Contract invariant: non-interactive CLI commands emit one JSON envelope to stdout by default; `--text` opts into human-readable output; logs and diagnostics belong on stderr; `fin start` and `tui.start` are interactive-only.
+- Contract invariant: non-interactive CLI commands emit one JSON envelope to stdout by default; `--toon` emits the same envelope as Toon; logs and diagnostics belong on stderr; `fin start` and `tui.start` are interactive-only.
 - Surface nuance: the repo now supports `report burn`, reserve modes, and two-pool runway scenarios. If you change those flows, update SDK contracts, CLI adapters, API handlers, tests, and docs together.
 
 ## 6. Runtime and State

@@ -21,23 +21,15 @@ use fin_sdk::runtime::{RuntimeContext, RuntimeContextOptions};
 use crate::envelope::MetaExtras;
 use crate::error::{CliError, ErrorCode, ExitCode};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
-pub enum TextFormat {
-    Table,
-    Tsv,
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct GlobalOptions {
     pub db: Option<String>,
-    pub format: Option<TextFormat>,
 }
 
 #[derive(Debug)]
 pub struct CommandResult {
     pub tool: &'static str,
     pub data: JsonValue,
-    pub text: String,
     pub meta: MetaExtras,
     pub exit_code: ExitCode,
 }

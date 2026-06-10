@@ -1,14 +1,11 @@
 use serde_json::json;
 
 use fin_sdk::{
-    LedgerQueryOptions, TransactionQueryOptions, TransactionRow, edit_transaction,
-    get_balance_sheet, ledger_entry_count, view_accounts, view_ledger, view_transactions,
-    void_entry,
+    LedgerQueryOptions, TransactionQueryOptions, edit_transaction, get_balance_sheet,
+    ledger_entry_count, view_accounts, view_ledger, view_transactions, void_entry,
 };
 
-use crate::commands::{
-    CommandFailure, CommandResult, GlobalOptions, TextFormat, map_fin_error, open_runtime,
-};
+use crate::commands::{CommandFailure, CommandResult, GlobalOptions, map_fin_error, open_runtime};
 use crate::envelope::MetaExtras;
 use crate::error::ExitCode;
 
@@ -41,7 +38,6 @@ pub fn run_accounts(
             "accounts": rows,
             "total": total,
         }),
-        text: format!("{} accounts | total={total}", accounts.len()),
         meta: MetaExtras {
             count: Some(accounts.len()),
             total: None,
@@ -100,7 +96,6 @@ pub fn run_transactions(
             "transactions": rows,
             "count": rows.len(),
         }),
-        text: render_transactions_text(&transactions, options.format),
         meta: MetaExtras {
             count: Some(rows.len()),
             total: None,
@@ -108,86 +103,6 @@ pub fn run_transactions(
         },
         exit_code: ExitCode::Success,
     })
-}
-
-fn render_transactions_text(rows: &[TransactionRow], format: Option<TextFormat>) -> String {
-    match format {
-        Some(TextFormat::Table) => render_transactions_table(rows),
-        Some(TextFormat::Tsv) => render_transactions_tsv(rows),
-        None => format!("{} transactions", rows.len()),
-    }
-}
-
-fn transaction_cells(row: &TransactionRow) -> [String; 6] {
-    [
-        clean_cell(&row.posted_at),
-        clean_cell(&row.domain_id),
-        clean_cell(&row.chart_account_id),
-        row.amount_minor.to_string(),
-        clean_cell(&row.clean_description),
-        clean_cell(&row.id),
-    ]
-}
-
-fn clean_cell(value: &str) -> String {
-    value
-        .chars()
-        .map(|character| {
-            if matches!(character, '\t' | '\n' | '\r') {
-                ' '
-            } else {
-                character
-            }
-        })
-        .collect()
-}
-
-fn render_transactions_tsv(rows: &[TransactionRow]) -> String {
-    let mut lines = vec!["date\tdomain\taccount\tamount\tdescription\tid".to_owned()];
-    lines.extend(rows.iter().map(|row| transaction_cells(row).join("\t")));
-    lines.join("\n")
-}
-
-fn render_transactions_table(rows: &[TransactionRow]) -> String {
-    let headers = ["date", "domain", "account", "amount", "description", "id"];
-    let body = rows.iter().map(transaction_cells).collect::<Vec<_>>();
-    let mut widths = headers
-        .iter()
-        .map(|header| header.chars().count())
-        .collect::<Vec<_>>();
-
-    for cells in &body {
-        for (index, cell) in cells.iter().enumerate() {
-            widths[index] = widths[index].max(cell.chars().count());
-        }
-    }
-
-    let mut lines = vec![
-        render_table_row(&headers, &widths),
-        widths
-            .iter()
-            .map(|width| "-".repeat(*width))
-            .collect::<Vec<_>>()
-            .join("-+-"),
-    ];
-    lines.extend(
-        body.iter()
-            .map(|cells| render_table_row(cells.as_slice(), &widths)),
-    );
-    lines.join("\n")
-}
-
-fn render_table_row(cells: &[impl AsRef<str>], widths: &[usize]) -> String {
-    cells
-        .iter()
-        .enumerate()
-        .map(|(index, cell)| {
-            let cell = cell.as_ref();
-            let padding = widths[index].saturating_sub(cell.chars().count());
-            format!("{cell}{}", " ".repeat(padding))
-        })
-        .collect::<Vec<_>>()
-        .join(" | ")
 }
 
 pub fn run_ledger(
@@ -215,7 +130,6 @@ pub fn run_ledger(
             "count": entries.len(),
             "total": total,
         }),
-        text: format!("{} entries (of {total})", entries.len()),
         meta: MetaExtras {
             count: Some(entries.len()),
             total: usize::try_from(total).ok(),
@@ -240,10 +154,6 @@ pub fn run_balance(db: Option<&str>, as_of: Option<&str>) -> Result<CommandResul
             "netWorth": sheet.net_worth,
             "netIncome": sheet.net_income,
         }),
-        text: format!(
-            "Assets={} Liabilities={} NetWorth={}",
-            sheet.assets, sheet.liabilities, sheet.net_worth
-        ),
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     })
@@ -265,10 +175,6 @@ pub fn run_void(
             "postingsReversed": preview.postings_reversed,
             "dryRun": preview.dry_run,
         }),
-        text: format!(
-            "void {} | postings={} | dry-run={}",
-            preview.original_entry_id, preview.postings_reversed, preview.dry_run
-        ),
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     })
@@ -292,7 +198,6 @@ pub fn run_edit_transaction(
             "accountCreated": result.account_created,
             "changes": result.changes,
         }),
-        text: format!("edited {} (dry-run={})", result.entry_id, result.dry_run),
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     })

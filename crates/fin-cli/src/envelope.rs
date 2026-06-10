@@ -6,6 +6,12 @@ use fin_sdk::contracts::{EnvelopeMeta, ErrorEnvelope, SuccessEnvelope};
 
 use crate::error::{CliError, ExitCode};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputFormat {
+    Json,
+    Toon,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MetaExtras {
     pub count: Option<usize>,
@@ -23,6 +29,7 @@ pub fn emit_success<T: Serialize>(
     start: Instant,
     extras: MetaExtras,
     exit_code: ExitCode,
+    format: OutputFormat,
 ) -> ExitCode {
     let mut meta = EnvelopeMeta::new(tool, elapsed_ms(start));
     meta.count = extras.count;
@@ -30,9 +37,9 @@ pub fn emit_success<T: Serialize>(
     meta.has_more = extras.has_more;
     let envelope = SuccessEnvelope::new(data, meta);
 
-    match serde_json::to_string(&envelope) {
-        Ok(json) => {
-            println!("{json}");
+    match render(&envelope, format) {
+        Ok(text) => {
+            println!("{text}");
             exit_code
         }
         Err(error) => emit_error(
@@ -40,25 +47,26 @@ pub fn emit_success<T: Serialize>(
             &CliError::new(
                 crate::error::ErrorCode::Runtime,
                 format!("failed to serialize success envelope: {error}"),
-                "Retry with `--text` to inspect human-readable output",
+                "report this bug",
             ),
             start,
+            format,
         ),
     }
 }
 
-pub fn emit_error(tool: &str, error: &CliError, start: Instant) -> ExitCode {
+pub fn emit_error(tool: &str, error: &CliError, start: Instant, format: OutputFormat) -> ExitCode {
     let envelope = ErrorEnvelope {
         ok: false,
         error: error.payload(),
         meta: EnvelopeMeta::new(tool, elapsed_ms(start)),
     };
 
-    match serde_json::to_string(&envelope) {
-        Ok(json) => println!("{json}"),
+    match render(&envelope, format) {
+        Ok(text) => println!("{text}"),
         Err(serialize_error) => {
             let fallback = format!(
-                "{{\"ok\":false,\"error\":{{\"code\":\"RUNTIME_ERROR\",\"message\":\"failed to serialize error envelope: {serialize_error}\",\"hint\":\"check stderr for details\"}},\"meta\":{{\"tool\":\"{tool}\",\"elapsed\":{}}}}}",
+                "{{\"ok\":false,\"error\":{{\"code\":\"runtime_error\",\"message\":\"failed to serialize error envelope: {serialize_error}\",\"hint\":\"check stderr for details\"}},\"meta\":{{\"tool\":\"{tool}\",\"elapsed\":{}}}}}",
                 elapsed_ms(start)
             );
             println!("{fallback}");
@@ -68,9 +76,9 @@ pub fn emit_error(tool: &str, error: &CliError, start: Instant) -> ExitCode {
     error.exit_code()
 }
 
-pub fn print_text_error(error: &CliError) {
-    eprintln!("Error [{}]: {}", error.code.as_str(), error.message);
-    if !error.hint.trim().is_empty() {
-        eprintln!("Hint: {}", error.hint);
+fn render<T: Serialize>(value: &T, format: OutputFormat) -> Result<String, String> {
+    match format {
+        OutputFormat::Json => serde_json::to_string(value).map_err(|error| error.to_string()),
+        OutputFormat::Toon => toon_format::encode_default(value).map_err(|error| error.to_string()),
     }
 }

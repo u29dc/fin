@@ -14,7 +14,6 @@ pub fn run() -> CommandResult {
             "tool": "version",
             "sdk": banner,
         }),
-        text: banner,
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     }

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde_json::json;
 
@@ -20,18 +20,6 @@ fn as_opt_path(path: Option<&str>) -> Option<PathBuf> {
     })
 }
 
-fn render_rules_summary(path: &Path, external_loaded: bool, rule_count: usize) -> String {
-    let origin = if external_loaded {
-        "external"
-    } else {
-        "default"
-    };
-    format!(
-        "Rules: {}\nOrigin: {origin}\nRule count: {rule_count}",
-        path.display()
-    )
-}
-
 pub fn run_show(path: Option<&str>) -> Result<CommandResult, CommandFailure> {
     let explicit_path = as_opt_path(path);
     let loaded_config = load_config(None).ok();
@@ -45,8 +33,6 @@ pub fn run_show(path: Option<&str>) -> Result<CommandResult, CommandFailure> {
         .iter()
         .filter(|rule| rule.domain.is_some())
         .count();
-    let text = render_rules_summary(&loaded.resolved_path, loaded.external_loaded, rule_count);
-
     Ok(CommandResult {
         tool: "rules.show",
         data: json!({
@@ -57,7 +43,6 @@ pub fn run_show(path: Option<&str>) -> Result<CommandResult, CommandFailure> {
             "warnOnUnmapped": loaded.config.warn_on_unmapped,
             "fallbackToRaw": loaded.config.fallback_to_raw,
         }),
-        text,
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     })
@@ -88,7 +73,6 @@ pub fn run_validate(path: Option<&str>) -> Result<CommandResult, CommandFailure>
                     "ruleCount": rule_count,
                     "domainRuleCount": domain_rule_count,
                 }),
-                text: format!("Rules valid: {}", loaded.resolved_path.display()),
                 meta: MetaExtras::default(),
                 exit_code: ExitCode::Success,
             })
@@ -104,11 +88,6 @@ pub fn run_validate(path: Option<&str>) -> Result<CommandResult, CommandFailure>
                     "externalLoaded": false,
                     "ruleCount": 0,
                 }),
-                text: format!(
-                    "Rules invalid: {}\n  $: {}",
-                    resolved_path.display(),
-                    message
-                ),
                 meta: MetaExtras::default(),
                 exit_code: ExitCode::Runtime,
             })

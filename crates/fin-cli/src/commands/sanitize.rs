@@ -33,7 +33,6 @@ pub fn run_discover(
             "descriptions": descriptions,
             "count": descriptions.len(),
         }),
-        text: format!("Found {} descriptions", descriptions.len()),
         meta: MetaExtras {
             count: Some(descriptions.len()),
             total: None,
@@ -54,16 +53,6 @@ pub fn run_migrate(db: Option<&str>, dry_run: bool) -> Result<CommandResult, Com
     let result = execute_migration(runtime.connection(), &plan, dry_run)
         .map_err(|error| map_fin_error("sanitize.migrate", error))?;
 
-    let text = if dry_run {
-        format!("Migration plan: {} updates (dry-run)", plan.to_update.len())
-    } else {
-        format!(
-            "Migration result: {} updated, {} errors",
-            result.updated,
-            result.errors.len()
-        )
-    };
-
     Ok(CommandResult {
         tool: "sanitize.migrate",
         data: json!({
@@ -78,7 +67,6 @@ pub fn run_migrate(db: Option<&str>, dry_run: bool) -> Result<CommandResult, Com
                 "errors": result.errors,
             }
         }),
-        text,
         meta: MetaExtras {
             count: Some(result.updated),
             total: None,
@@ -99,19 +87,6 @@ pub fn run_recategorize(db: Option<&str>, dry_run: bool) -> Result<CommandResult
     let result = execute_recategorize(runtime.connection(), &plan, dry_run)
         .map_err(|error| map_fin_error("sanitize.recategorize", error))?;
 
-    let text = if dry_run {
-        format!(
-            "Recategorize plan: {} updates (dry-run)",
-            plan.to_update.len()
-        )
-    } else {
-        format!(
-            "Recategorize result: {} updated, {} errors",
-            result.updated,
-            result.errors.len()
-        )
-    };
-
     Ok(CommandResult {
         tool: "sanitize.recategorize",
         data: json!({
@@ -126,7 +101,6 @@ pub fn run_recategorize(db: Option<&str>, dry_run: bool) -> Result<CommandResult
                 "errors": result.errors,
             }
         }),
-        text,
         meta: MetaExtras {
             count: Some(result.updated),
             total: None,

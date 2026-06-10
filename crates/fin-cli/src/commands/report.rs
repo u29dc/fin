@@ -89,7 +89,6 @@ pub fn run_cashflow(
                 "net": totals.net_minor,
             }
         }),
-        text: format!("{} months | net={}", rows.len(), totals.net_minor),
         meta: MetaExtras {
             count: Some(rows.len()),
             total: None,
@@ -160,14 +159,6 @@ pub fn run_burn(
             "monthlySeries": report.monthly_series,
             "confidence": report.confidence,
         }),
-        text: format!(
-            "burn | baseline={} periodic={} non_recurring={} vat={} transfers_excluded={}",
-            report.recurring_baseline.monthly_equivalent_minor,
-            report.periodic_obligations.monthly_equivalent_minor,
-            report.non_recurring.monthly_equivalent_minor,
-            report.vat_pass_through.monthly_equivalent_minor,
-            report.transfers_excluded.monthly_equivalent_minor,
-        ),
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     })
@@ -217,7 +208,6 @@ pub fn run_health(
             "series": series,
             "latest": latest,
         }),
-        text: format!("{} points", series.len()),
         meta: MetaExtras {
             count: Some(series.len()),
             total: None,
@@ -292,12 +282,6 @@ pub fn run_runway(args: RunwayCommandArgs<'_>) -> Result<CommandResult, CommandF
             },
         )
         .map_err(|error| map_fin_error("report.runway", error))?;
-        let scenario_name = match report.scenario {
-            TwoPoolScenarioKind::Config => "config",
-            TwoPoolScenarioKind::TaxEfficient => "tax-efficient",
-            TwoPoolScenarioKind::Custom => "custom",
-        };
-
         return Ok(CommandResult {
             tool: "report.runway",
             data: json!({
@@ -309,13 +293,6 @@ pub fn run_runway(args: RunwayCommandArgs<'_>) -> Result<CommandResult, CommandF
                 "latest": null,
                 "twoPool": report,
             }),
-            text: format!(
-                "two-pool runway | scenario={} source={} constraint={} months={:.2}",
-                scenario_name,
-                report.scenario_source,
-                report.constraint_pool,
-                report.constraint_months,
-            ),
             meta: MetaExtras {
                 count: Some(0),
                 total: None,
@@ -413,7 +390,6 @@ pub fn run_runway(args: RunwayCommandArgs<'_>) -> Result<CommandResult, CommandF
                 "groups": groups,
                 "twoPool": null,
             }),
-            text: "consolidated runway".to_owned(),
             meta: MetaExtras {
                 count: Some(series.len()),
                 total: None,
@@ -470,7 +446,6 @@ pub fn run_runway(args: RunwayCommandArgs<'_>) -> Result<CommandResult, CommandF
             "groups": [group],
             "twoPool": null,
         }),
-        text: format!("{} points", series.len()),
         meta: MetaExtras {
             count: Some(series.len()),
             total: None,
@@ -513,17 +488,6 @@ pub fn run_reserves(
             "series": series,
             "latest": latest,
         }),
-        text: latest
-            .as_ref()
-            .map(|point| {
-                format!(
-                    "{} points | mode={} available={}",
-                    series.len(),
-                    point.reserve_mode.as_str(),
-                    point.available_minor,
-                )
-            })
-            .unwrap_or_else(|| format!("{} points", series.len())),
         meta: MetaExtras {
             count: Some(series.len()),
             total: None,
@@ -570,13 +534,6 @@ pub fn run_domains(
         },
     )
     .map_err(|error| map_fin_error("report.domains", error))?;
-    let unknown = report
-        .domains
-        .iter()
-        .find(|row| row.domain == fin_sdk::UNKNOWN_DOMAIN_ID)
-        .map(|row| row.transaction_count)
-        .unwrap_or(0);
-
     Ok(CommandResult {
         tool: "report.domains",
         data: json!({
@@ -587,12 +544,6 @@ pub fn run_domains(
             "domains": report.domains,
             "monthlySeries": report.monthly_series,
         }),
-        text: format!(
-            "domains {}..{} | rows={} | unknown={unknown}",
-            report.from_date,
-            report.to_date,
-            report.domains.len(),
-        ),
         meta: MetaExtras {
             count: Some(report.domains.len()),
             total: None,
@@ -641,7 +592,6 @@ pub fn run_categories(
                 "categories": categories,
                 "estimatedMonthly": estimated_monthly,
             }),
-            text: format!("{} categories", points.len()),
             meta: MetaExtras {
                 count: Some(points.len()),
                 total: None,
@@ -677,7 +627,6 @@ pub fn run_categories(
             "categories": categories,
             "total": total,
         }),
-        text: format!("{} categories", points.len()),
         meta: MetaExtras {
             count: Some(points.len()),
             total: None,
@@ -704,7 +653,6 @@ pub fn run_audit(
             "payees": points,
             "total": total_minor,
         }),
-        text: format!("{} payees", points.len()),
         meta: MetaExtras {
             count: Some(points.len()),
             total: None,
@@ -759,12 +707,6 @@ pub fn run_summary(
     let balance_sheet = &report.consolidated.balance_sheet;
     let generated_at = report.generated_at.clone();
 
-    let text = format!(
-        "Summary: {} groups, consolidated net worth {}",
-        groups.len(),
-        report.consolidated.net_worth_minor
-    );
-
     Ok(CommandResult {
         tool: "report.summary",
         data: json!({
@@ -788,7 +730,6 @@ pub fn run_summary(
                 "equity": balance_sheet.equity,
             },
         }),
-        text,
         meta: MetaExtras::default(),
         exit_code: ExitCode::Success,
     })

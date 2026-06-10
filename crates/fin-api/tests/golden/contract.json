@@ -9488,16 +9488,12 @@
     "data": {
       "globalFlags": [
         {
-          "description": "Output human-readable text instead of the default JSON envelope",
-          "name": "--text"
+          "description": "Emit Toon instead of the default JSON envelope",
+          "name": "--toon"
         },
         {
           "description": "Override database path",
           "name": "--db"
-        },
-        {
-          "description": "Text output format (table|tsv); requires --text",
-          "name": "--format"
         }
       ],
       "tools": [
@@ -10370,7 +10366,9 @@
           "interactiveOnly": false,
           "name": "tools",
           "outputFields": [
+            "defaultOutputFormat",
             "globalFlags",
+            "outputFormats",
             "tool",
             "tools",
             "version"
