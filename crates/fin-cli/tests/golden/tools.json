@@ -206,7 +206,10 @@
           "replacedJournalEntries",
           "entryErrors",
           "accountsTouched",
-          "unmappedDescriptions"
+          "unmappedDescriptions",
+          "derivedTransactionsCreated",
+          "derivedTransactionsSkipped",
+          "nativeTransactionsReconciled"
         ],
         "idempotent": false,
         "readOnly": false,
@@ -261,7 +264,7 @@
         "name": "report.burn",
         "command": "fin report burn",
         "category": "report",
-        "description": "Burn-safe outflow classification across selected groups",
+        "description": "Burn-safe cost classification net of expense refunds across selected groups",
         "parameters": [
           {
             "name": "--include",

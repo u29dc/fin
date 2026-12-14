@@ -22,6 +22,7 @@ pub enum DetectedProvider {
     Monzo,
     Wise,
     Vanguard,
+    Derived,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,6 +73,9 @@ pub struct ImportResult {
     pub entry_errors: Vec<String>,
     pub accounts_touched: Vec<String>,
     pub unmapped_descriptions: Vec<String>,
+    pub derived_transactions_created: usize,
+    pub derived_transactions_skipped: usize,
+    pub native_transactions_reconciled: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -179,6 +183,12 @@ fn first_line(path: &Path) -> Result<String> {
 }
 
 fn detect_provider_from_header(header: &str) -> Option<DetectedProvider> {
+    if header.contains("Derived ID")
+        || header.contains("Date Precision")
+        || header.contains("Source SHA256")
+    {
+        return Some(DetectedProvider::Derived);
+    }
     if header.contains("TransferWise ID") {
         return Some(DetectedProvider::Wise);
     }
@@ -196,6 +206,7 @@ fn provider_name(provider: DetectedProvider) -> &'static str {
         DetectedProvider::Monzo => "monzo",
         DetectedProvider::Wise => "wise",
         DetectedProvider::Vanguard => "vanguard",
+        DetectedProvider::Derived => "derived",
     }
 }
 
@@ -288,7 +299,7 @@ fn scan_inbox(inbox_dir: &Path, config: &FinConfig) -> Result<Vec<DetectedFile>>
             let inferred_provider = detect_provider_from_header(&header);
             let provider = inferred_provider.or(expected_provider);
             if let Some(provider) = provider
-                && Some(provider) == expected_provider
+                && (Some(provider) == expected_provider || provider == DetectedProvider::Derived)
             {
                 detected.push(DetectedFile {
                     path,
@@ -718,6 +729,10 @@ fn parse_vanguard_pdf(path: &Path, chart_account_id: &str) -> Result<Vec<ParsedT
 
 fn parse_file(file: &DetectedFile, config: &FinConfig) -> Result<Vec<ParsedTransaction>> {
     match file.provider {
+        DetectedProvider::Derived => Err(FinError::InvalidInput {
+            code: "DERIVED_IMPORT_INVALID",
+            message: "Derived CSVs use their dedicated parser".to_owned(),
+        }),
         DetectedProvider::Monzo => parse_monzo_csv(&file.path, &file.chart_account_id, config),
         DetectedProvider::Wise => parse_wise_csv(&file.path, &file.chart_account_id, config),
         DetectedProvider::Vanguard => {
@@ -915,6 +930,21 @@ fn reconcile_full_export_accounts(
     connection: &Connection,
     accounts_touched: &[String],
 ) -> Result<FullExportReconciliation> {
+    for account in accounts_touched {
+        let protected: bool = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM derived_sources WHERE account_id=?1)",
+            [account],
+            |row| row.get(0),
+        )?;
+        if protected {
+            return Err(FinError::InvalidInput {
+                code: "DERIVED_FULL_EXPORT",
+                message: format!(
+                    "Full export cannot replace {account}: derived evidence must be explicitly reconciled and retained. Use append with verified identity mappings."
+                ),
+            });
+        }
+    }
     let touched_accounts = accounts_touched.iter().cloned().collect::<BTreeSet<_>>();
     let journal_entry_ids = provider_journal_entry_ids_for_accounts(connection, accounts_touched)?;
     validate_full_export_journal_scope(connection, &journal_entry_ids, &touched_accounts)?;
@@ -1318,25 +1348,39 @@ fn chrono_like_now() -> DateTimeParts {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
-    // Coarse conversion sufficient for deterministic archive naming in this tool.
-    // 86400 seconds/day approximation is acceptable for folder naming.
-    let days = unix / 86_400;
-    let year = 1970 + (days / 365) as i32;
-    let day_of_year = (days % 365) as u32;
-    let month = (day_of_year / 30).saturating_add(1).min(12);
-    let day = (day_of_year % 30).saturating_add(1).min(31);
+    date_time_from_unix(unix)
+}
+
+fn date_time_from_unix(unix: u64) -> DateTimeParts {
+    // Gregorian civil date from days since 1970-01-01 (400-year eras).
+    let z = (unix / 86_400) as i64 + 719_468;
+    let era = z / 146_097;
+    let day_of_era = z - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
+    year += i64::from(month <= 2);
     let secs = unix % 86_400;
-    let hour = (secs / 3600) as u32;
-    let minute = ((secs % 3600) / 60) as u32;
-    let second = (secs % 60) as u32;
     DateTimeParts {
-        year,
-        month,
-        day,
-        hour,
-        minute,
-        second,
+        year: year as i32,
+        month: month as u32,
+        day: day as u32,
+        hour: (secs / 3600) as u32,
+        minute: ((secs % 3600) / 60) as u32,
+        second: (secs % 60) as u32,
     }
+}
+
+struct ParsedFiles {
+    processed_files: Vec<DetectedFile>,
+    skipped_files: Vec<SkippedFile>,
+    parsed_transactions: Vec<ParsedTransaction>,
+    accounts_touched: Vec<String>,
+    parse_errors: Vec<String>,
 }
 
 fn process_files(
@@ -1344,12 +1388,8 @@ fn process_files(
     config: &FinConfig,
     imported_sources: &HashSet<String>,
     skip_imported_sources: bool,
-) -> (
-    Vec<DetectedFile>,
-    Vec<SkippedFile>,
-    Vec<ParsedTransaction>,
-    Vec<String>,
-) {
+) -> ParsedFiles {
+    let mut errors = Vec::new();
     let mut processed = Vec::new();
     let mut skipped = Vec::new();
     let mut parsed = Vec::new();
@@ -1370,19 +1410,23 @@ fn process_files(
                 processed.push(file.clone());
                 accounts_touched.insert(file.chart_account_id.clone());
             }
-            Err(error) => skipped.push(SkippedFile {
-                path: file.path.display().to_string(),
-                reason: error.to_string(),
-            }),
+            Err(error) => {
+                errors.push(format!("{}: {error}", file.path.display()));
+                skipped.push(SkippedFile {
+                    path: file.path.display().to_string(),
+                    reason: error.to_string(),
+                });
+            }
         }
     }
 
-    (
-        processed,
-        skipped,
-        parsed,
-        accounts_touched.into_iter().collect(),
-    )
+    ParsedFiles {
+        processed_files: processed,
+        skipped_files: skipped,
+        parsed_transactions: parsed,
+        accounts_touched: accounts_touched.into_iter().collect(),
+        parse_errors: errors,
+    }
 }
 
 fn load_imported_source_files(connection: &Connection) -> Result<HashSet<String>> {
@@ -1401,13 +1445,22 @@ fn load_imported_source_files(connection: &Connection) -> Result<HashSet<String>
 fn archive_processed_files(files: &[DetectedFile], archive_dir: &Path) -> Result<Vec<String>> {
     let mut archived = Vec::new();
     for (offset, file) in files.iter().enumerate() {
-        let target = archive_target_path(
+        let mut target = archive_target_path(
             archive_dir,
             &file.path,
             file.provider,
             &file.chart_account_id,
             offset + 1,
         );
+        if target.exists() {
+            let stem = target
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("statement");
+            let extension = target.extension().and_then(|s| s.to_str()).unwrap_or("csv");
+            target =
+                target.with_file_name(format!("{stem}_{}.{extension}", Uuid::new_v4().simple()));
+        }
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|error| FinError::Io {
                 message: format!("{}: {error}", parent.display()),
@@ -1433,32 +1486,63 @@ pub fn import_inbox(options: ImportInboxOptions) -> Result<ImportResult> {
         migrate: options.migrate,
         ..OpenDatabaseOptions::default()
     })?;
-    ensure_chart_of_accounts_seeded(&connection, &loaded_config.config)?;
-
     let loaded_rules = load_rules(None, Some(&loaded_config), None)?;
     let domains = loaded_config.config.resolved_domains()?;
     let detected = scan_inbox(&inbox_dir, &loaded_config.config)?;
+    let (derived_files, native_files): (Vec<_>, Vec<_>) = detected
+        .into_iter()
+        .partition(|f| f.provider == DetectedProvider::Derived);
+    if options.mode == ImportMode::FullExport && !derived_files.is_empty() {
+        return Err(FinError::InvalidInput {
+            code: "DERIVED_FULL_EXPORT",
+            message:
+                "Derived statements require append mode; full export cannot delete their evidence"
+                    .to_owned(),
+        });
+    }
     let imported_sources = load_imported_source_files(&connection)?;
-    let (processed_files, mut skipped_files, parsed_transactions, accounts_touched) = process_files(
-        &detected,
+    // Identity mapping must read native rows even if that staging path was used previously.
+    let ParsedFiles {
+        mut processed_files,
+        mut skipped_files,
+        parsed_transactions,
+        mut accounts_touched,
+        mut parse_errors,
+    } = process_files(
+        &native_files,
         &loaded_config.config,
         &imported_sources,
-        options.mode == ImportMode::Append,
+        options.mode == ImportMode::Append && derived_files.is_empty(),
     );
-    let (canonical, unmapped_descriptions) =
+    let mut derived_rows = Vec::new();
+    for file in &derived_files {
+        match crate::derived_import::parse_csv(&file.path, &file.chart_account_id) {
+            Ok(mut rows) => {
+                derived_rows.append(&mut rows);
+                processed_files.push(file.clone());
+                accounts_touched.push(file.chart_account_id.clone());
+            }
+            Err(error) => {
+                parse_errors.push(format!("{}: {error}", file.path.display()));
+                skipped_files.push(SkippedFile {
+                    path: file.path.display().to_string(),
+                    reason: error.to_string(),
+                });
+            }
+        }
+    }
+    accounts_touched.sort();
+    accounts_touched.dedup();
+    let (mut canonical, unmapped_descriptions) =
         canonicalize_transactions(parsed_transactions, &loaded_rules.config);
-    let total_transactions = canonical.len();
-
-    if options.mode == ImportMode::FullExport && !skipped_files.is_empty() {
-        let entry_errors = skipped_files
-            .iter()
-            .map(|file| format!("{}: {}", file.path, file.reason))
-            .collect::<Vec<_>>();
+    let total_transactions = canonical.len() + derived_rows.len();
+    if !parse_errors.is_empty() {
+        let entry_errors = parse_errors;
         return Ok(ImportResult {
             mode: options.mode,
             processed_files: processed_files
                 .iter()
-                .map(|file| file.path.display().to_string())
+                .map(|f| f.path.display().to_string())
                 .collect(),
             archived_files: Vec::new(),
             skipped_files,
@@ -1473,40 +1557,48 @@ pub fn import_inbox(options: ImportInboxOptions) -> Result<ImportResult> {
             entry_errors,
             accounts_touched,
             unmapped_descriptions,
+            derived_transactions_created: 0,
+            derived_transactions_skipped: 0,
+            native_transactions_reconciled: 0,
         });
     }
-
-    let (new_transactions, duplicate_transactions) = if options.mode == ImportMode::FullExport {
-        filter_duplicate_transactions(canonical, &HashSet::new())?
+    let tx = connection.transaction()?;
+    ensure_chart_of_accounts_seeded(&tx, &loaded_config.config)?;
+    let reconciliation = if options.mode == ImportMode::FullExport {
+        reconcile_full_export_accounts(&tx, &accounts_touched)?
     } else {
-        filter_new_transactions(&connection, canonical)?
+        FullExportReconciliation::default()
     };
+    let derived = crate::derived_import::apply_rows(
+        &tx,
+        &loaded_config.config,
+        &loaded_rules.config,
+        &domains,
+        &derived_rows,
+        &mut canonical,
+    )?;
+    crate::derived_import::validate_reconciled_native(&tx, &canonical)?;
+    let (new_transactions, native_duplicates) = filter_new_transactions(&tx, canonical)?;
+    crate::derived_import::validate_native_coverage(&tx, &new_transactions)?;
     let new_transactions = adjust_provider_balance_transactions(
-        &connection,
+        &tx,
         new_transactions,
         &accounts_touched,
         options.mode,
     )?;
-    let unique_transactions = new_transactions.len();
+    let unique_transactions = new_transactions.len() + derived.created;
     let (transfer_pairs, transfer_matched) = detect_transfer_pairs(&new_transactions);
     let non_transfers = new_transactions
         .iter()
-        .filter(|transaction| !transfer_matched.contains(&transaction.id))
-        .cloned()
+        .filter(|t| !transfer_matched.contains(&t.id))
         .collect::<Vec<_>>();
-    let mut journal_entries_created = 0usize;
-    let mut transfer_pairs_created = 0usize;
+    let journal_entries_attempted = transfer_pairs.len() + non_transfers.len() + derived.created;
+    let mut journal_entries_created = derived.created;
+    let mut transfer_pairs_created = 0;
     let mut entry_errors = Vec::new();
-    let journal_entries_attempted = transfer_pairs.len() + non_transfers.len();
-    let mut reconciliation = FullExportReconciliation::default();
-
-    let tx = connection.transaction()?;
-    if options.mode == ImportMode::FullExport {
-        reconciliation = reconcile_full_export_accounts(&tx, &accounts_touched)?;
-    }
     for pair in &transfer_pairs {
         match insert_transfer_pair(&tx, &loaded_config.config, &domains, pair) {
-            Ok(_) => {
+            Ok(()) => {
                 journal_entries_created += 1;
                 transfer_pairs_created += 1;
             }
@@ -1516,47 +1608,57 @@ pub fn import_inbox(options: ImportInboxOptions) -> Result<ImportResult> {
             )),
         }
     }
-    for transaction in &non_transfers {
+    for transaction in non_transfers {
         match insert_non_transfer(&tx, &loaded_config.config, &domains, transaction) {
-            Ok(_) => journal_entries_created += 1,
+            Ok(()) => journal_entries_created += 1,
             Err(error) => entry_errors.push(format!("Transaction {}: {error}", transaction.id)),
         }
     }
-    if options.mode == ImportMode::FullExport && !entry_errors.is_empty() {
-        reconciliation = FullExportReconciliation::default();
-    } else {
+    let committed = entry_errors.is_empty();
+    if committed {
         tx.commit()?;
+    } else {
+        tx.rollback()?;
     }
-
-    let archived_files = if entry_errors.is_empty() {
+    let archived_files = if committed {
         archive_processed_files(&processed_files, &archive_dir)?
     } else {
-        skipped_files.extend(processed_files.iter().map(|file| SkippedFile {
-            path: file.path.display().to_string(),
-            reason: "Not archived because journal entry errors were detected.".to_owned(),
-        }));
         Vec::new()
     };
-
     Ok(ImportResult {
         mode: options.mode,
         processed_files: processed_files
             .iter()
-            .map(|file| file.path.display().to_string())
+            .map(|f| f.path.display().to_string())
             .collect(),
         archived_files,
         skipped_files,
         total_transactions,
         unique_transactions,
-        duplicate_transactions,
+        duplicate_transactions: native_duplicates + derived.skipped,
         journal_entries_attempted,
-        journal_entries_created,
-        transfer_pairs_created,
-        replaced_provider_transactions: reconciliation.replaced_provider_transactions,
-        replaced_journal_entries: reconciliation.replaced_journal_entries,
+        journal_entries_created: if committed {
+            journal_entries_created
+        } else {
+            0
+        },
+        transfer_pairs_created: if committed { transfer_pairs_created } else { 0 },
+        replaced_provider_transactions: if committed {
+            reconciliation.replaced_provider_transactions
+        } else {
+            0
+        },
+        replaced_journal_entries: if committed {
+            reconciliation.replaced_journal_entries
+        } else {
+            0
+        },
         entry_errors,
         accounts_touched,
         unmapped_descriptions,
+        derived_transactions_created: if committed { derived.created } else { 0 },
+        derived_transactions_skipped: derived.skipped,
+        native_transactions_reconciled: if committed { derived.reconciled } else { 0 },
     })
 }
 
@@ -1568,6 +1670,51 @@ mod tests {
     use crate::config::parse_fin_config;
     use crate::db::schema::SCHEMA_SQL;
     use crate::domains::default_domain_catalog;
+
+    #[test]
+    fn archive_dates_follow_gregorian_utc_calendar() {
+        for (seconds, expected) in [
+            (0, (1970, 1, 1)),
+            (951_782_400, (2000, 2, 29)),
+            (951_868_800, (2000, 3, 1)),
+            (1_709_164_800, (2024, 2, 29)),
+            (1_709_251_200, (2024, 3, 1)),
+            (1_789_171_200, (2026, 9, 12)),
+            (1_798_675_200, (2026, 12, 31)),
+            (1_798_761_600, (2027, 1, 1)),
+        ] {
+            let parts = date_time_from_unix(seconds + 86_399);
+            assert_eq!((parts.year, parts.month, parts.day), expected);
+            assert_eq!((parts.hour, parts.minute, parts.second), (23, 59, 59));
+        }
+    }
+
+    #[test]
+    fn repeat_archive_names_preserve_both_original_files() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let path = temp.path().join("derived.csv");
+        let file = DetectedFile {
+            path: path.clone(),
+            provider: DetectedProvider::Derived,
+            chart_account_id: "Assets:Personal:Bank".into(),
+        };
+        fs::write(&path, "first evidence").expect("write");
+        let first =
+            archive_processed_files(std::slice::from_ref(&file), &temp.path().join("archive"))
+                .expect("archive");
+        fs::write(&path, "second evidence").expect("write");
+        let second =
+            archive_processed_files(&[file], &temp.path().join("archive")).expect("archive");
+        assert_ne!(first, second);
+        assert_eq!(
+            fs::read_to_string(&first[0]).expect("first"),
+            "first evidence"
+        );
+        assert_eq!(
+            fs::read_to_string(&second[0]).expect("second"),
+            "second evidence"
+        );
+    }
 
     fn test_connection() -> Connection {
         let connection = Connection::open_in_memory().expect("open in-memory db");

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../app.css';
-	import ViewportHeight from '$lib/ViewportHeight.svelte';
+	import ViewportHeight from '#lib/ViewportHeight.svelte';
 
 	let { children } = $props();
 </script>

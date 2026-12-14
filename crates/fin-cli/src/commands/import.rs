@@ -43,6 +43,9 @@ pub fn run(
             "entryErrors": result.entry_errors,
             "accountsTouched": result.accounts_touched,
             "unmappedDescriptions": result.unmapped_descriptions,
+            "derivedTransactionsCreated": result.derived_transactions_created,
+            "derivedTransactionsSkipped": result.derived_transactions_skipped,
+            "nativeTransactionsReconciled": result.native_transactions_reconciled,
         }),
         meta: MetaExtras {
             count: Some(result.journal_entries_created),

@@ -3,7 +3,8 @@ use std::collections::HashSet;
 use rusqlite::Connection;
 
 use crate::db::schema::{
-    MIGRATION_METADATA, MigrationMetadata, REQUIRED_TABLES, SCHEMA_SQL, SCHEMA_VERSION,
+    DERIVED_SCHEMA_SQL, MIGRATION_METADATA, MigrationMetadata, REQUIRED_TABLES, SCHEMA_SQL,
+    SCHEMA_VERSION,
 };
 use crate::error::{FinError, Result};
 
@@ -217,6 +218,9 @@ pub fn migrate_to_latest(connection: &mut Connection) -> Result<MigrationReport>
         )?;
         transaction.execute_batch(MIGRATION_V7_SQL)?;
     }
+    if current_version < 8 {
+        transaction.execute_batch(DERIVED_SCHEMA_SQL)?;
+    }
 
     set_user_version(&transaction, SCHEMA_VERSION)?;
     transaction.commit().map_err(|error| FinError::Migration {
@@ -243,7 +247,7 @@ mod tests {
         let plan = plan_migrations(2);
         assert_eq!(plan.current_version, 2);
         assert_eq!(plan.target_version, SCHEMA_VERSION);
-        assert_eq!(plan.steps.len(), 5);
+        assert_eq!(plan.steps.len(), 6);
     }
 
     #[test]

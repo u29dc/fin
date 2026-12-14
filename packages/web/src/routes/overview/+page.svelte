@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 
-	import ProjectionChart from "$lib/charts/ProjectionChart.svelte";
-	import SeriesChart from "$lib/charts/SeriesChart.svelte";
-	import { mergeBalanceSeries, type CashAssetsPoint, type ProjectionPoint } from "$lib/charts/utils";
-	import Header from "$lib/Header.svelte";
-	import { theme } from "$lib/theme.svelte";
-	import type { DomainAuditRow, DomainReportRow } from "$lib/server/api";
-	import type { OverviewChartAccount, OverviewPageData, OverviewProjectionScenario } from "$lib/server/overview";
+	import ProjectionChart from "#lib/charts/ProjectionChart.svelte";
+	import SeriesChart from "#lib/charts/SeriesChart.svelte";
+	import { mergeBalanceSeries, type CashAssetsPoint, type ProjectionPoint } from "#lib/charts/utils.ts";
+	import Header from "#lib/Header.svelte";
+	import { theme } from "#lib/theme.svelte.ts";
+	import type { DomainAuditRow, DomainReportRow } from "#lib/server/api.ts";
+	import type { OverviewChartAccount, OverviewPageData, OverviewProjectionScenario } from "#lib/server/overview.ts";
 
 	type GroupId = string;
 	type ProjectionStatus = {

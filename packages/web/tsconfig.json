@@ -1,7 +1,6 @@
 {
-	"extends": "./.svelte-kit/tsconfig.json",
+	"extends": "$app/tsconfig",
 	"compilerOptions": {
-		"rewriteRelativeImportExtensions": true,
 		"allowJs": true,
 		"checkJs": true,
 		"esModuleInterop": true,
@@ -11,9 +10,10 @@
 		"sourceMap": true,
 		"strict": true,
 		"moduleResolution": "bundler",
-		"types": ["bun-types"],
+		"types": ["$app/types", "bun-types"],
 		"noUnusedLocals": true,
 		"noUnusedParameters": true
 	},
-	"exclude": ["node_modules", "build", "dist", ".svelte-kit"]
+	"include": ["src", "*"],
+	"exclude": ["src/service-worker", "node_modules", "build", "dist", ".svelte-kit"]
 }

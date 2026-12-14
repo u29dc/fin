@@ -6,7 +6,7 @@ import {
 	type BalancePoint,
 	type CashflowPoint,
 	type InvestmentPoint,
-} from "$lib/charts/utils";
+} from "#lib/charts/utils.ts";
 import {
 	createFinApiClient,
 	loadShellState,
@@ -25,8 +25,8 @@ import {
 	type ViewAccountsData,
 	type RunwayReport,
 	type CashflowReport,
-} from "$lib/server/api";
-import { resolveGroup, type ConnectionState, type GroupId, type GroupMeta } from "$lib/server/skeleton";
+} from "#lib/server/api.ts";
+import { resolveGroup, type ConnectionState, type GroupId, type GroupMeta } from "#lib/server/skeleton.ts";
 
 const DAY_MS = 86_400_000;
 const CASHFLOW_MONTHS = 240;

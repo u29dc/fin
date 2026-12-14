@@ -9,7 +9,7 @@ import {
 	type ApiEnvelope,
 	type ConfigShowData,
 	type HealthReport,
-} from "$lib/server/api";
+} from "#lib/server/api.ts";
 
 function jsonResponse<T>(payload: ApiEnvelope<T>, status = 200): Response {
 	return new Response(JSON.stringify(payload), {

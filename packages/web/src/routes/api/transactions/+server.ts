@@ -1,11 +1,11 @@
 import { json } from "@sveltejs/kit";
 
-import { createFinApiClient } from "$lib/server/api";
+import { createFinApiClient } from "#lib/server/api.ts";
 import {
 	fetchTransactionsDataset,
 	type TransactionsSortColumn,
 	type TransactionsSortDirection,
-} from "$lib/server/transactions";
+} from "#lib/server/transactions.ts";
 
 export async function GET({ url }: { url: URL }) {
 	const group = url.searchParams.get("group")?.trim();

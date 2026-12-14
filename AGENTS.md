@@ -34,9 +34,9 @@
 | --- | --- | --- |
 | Core runtime | Rust 2024 workspace + `rusqlite` | `bundled` SQLite, strict workspace linting, no `unsafe` |
 | Agent surfaces | `clap`, `axum`, `ratatui` | CLI, read-only local daemon, terminal UI |
-| Web | Bun workspace + SvelteKit 2 + Svelte 5 + Tailwind 4 + `svelte-adapter-bun` | SSR dashboard; server loaders call `fin-api` |
+| Web | Bun workspace + SvelteKit 3 + Svelte 5 + Tailwind 4 + `@sveltejs/adapter-bun` | SSR dashboard; server loaders call `fin-api` |
 | Charts | `echarts` | Sankey, treemap, line, projection, grouped account visuals |
-| Validation | Cargo tests/clippy/fmt + Bun tests + `svelte-check-rs` | root quality gate is `bun run util:check` |
+| Validation | Cargo tests/clippy/fmt + Bun tests + `tsc` and `svelte-check` | root quality gate is `bun run util:check` |
 | Bench/fixtures | deterministic fixture generator + `hyperfine` + `curl` | perf docs are part of the repo workflow |
 
 ## 4. Commands
@@ -104,3 +104,7 @@
 ## 10. Further Reading
 
 - [`tests/parity/archive-parity-matrix.csv`](tests/parity/archive-parity-matrix.csv) - archive-to-main surface parity checklist for dashboard, overview, and transactions work
+
+## Statement reconstruction
+
+See [Derived statement imports](docs/derived-import.md) for date-only PDF recovery, provenance, safe repeat imports and explicit native identity reconciliation.

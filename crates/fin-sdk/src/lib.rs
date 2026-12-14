@@ -8,6 +8,7 @@ pub mod config;
 pub mod contracts;
 pub mod dashboard;
 pub mod db;
+pub mod derived_import;
 pub mod domains;
 pub mod error;
 pub mod health;

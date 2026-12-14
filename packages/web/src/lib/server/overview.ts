@@ -1,4 +1,4 @@
-import { chooseDownsampleStepDays, type BalancePoint, type ProjectionPoint } from "$lib/charts/utils";
+import { chooseDownsampleStepDays, type BalancePoint, type ProjectionPoint } from "#lib/charts/utils.ts";
 import {
 	createFinApiClient,
 	loadShellState,
@@ -11,8 +11,8 @@ import {
 	type FinApiClient,
 	type ShellState,
 	type ViewAccountsData,
-} from "$lib/server/api";
-import { type ConnectionState, type GroupId, type GroupMeta } from "$lib/server/skeleton";
+} from "#lib/server/api.ts";
+import { type ConnectionState, type GroupId, type GroupMeta } from "#lib/server/skeleton.ts";
 
 const DAY_MS = 86_400_000;
 const SERIES_LIMIT = 10_000;

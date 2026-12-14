@@ -404,6 +404,9 @@ pub fn tool_registry() -> Vec<ToolMeta> {
                 "entryErrors",
                 "accountsTouched",
                 "unmappedDescriptions",
+                "derivedTransactionsCreated",
+                "derivedTransactionsSkipped",
+                "nativeTransactionsReconciled",
             ],
         ),
         tool(
@@ -587,7 +590,7 @@ pub fn tool_registry() -> Vec<ToolMeta> {
             "report.burn",
             "fin report burn",
             "report",
-            "Burn-safe outflow classification across selected groups",
+            "Burn-safe cost classification net of expense refunds across selected groups",
             ToolTraits::read_only(),
             "fin report burn --include=business,personal,joint --months=6 --ownership-mode=user-share",
             vec![

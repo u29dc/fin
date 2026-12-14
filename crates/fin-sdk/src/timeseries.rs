@@ -93,11 +93,54 @@ pub fn merged_accounts_daily_balance_series(
     account_ids: &[String],
     options: &BalanceSeriesQueryOptions,
 ) -> Result<Vec<DailyBalancePoint>> {
-    let raw = all_accounts_daily_balance_series_raw(connection, account_ids, options)?;
-    Ok(finalize_series(
-        &merge_balance_series_by_date(&raw),
-        options,
-    ))
+    if account_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Match each account once (even when both a parent and a child are requested).
+    // Collapsing older postings into a single opening balance preserves dormant accounts
+    // without manufacturing activity on the start date or building per-account histories.
+    let mut params = Vec::new();
+    let bucket = if let Some(from) = &options.from {
+        params.push(from.clone());
+        "CASE WHEN je.posted_date < ? THEN '' ELSE je.posted_date END"
+    } else {
+        "je.posted_date"
+    };
+    let mut accounts = Vec::with_capacity(account_ids.len());
+    for id in account_ids {
+        accounts.push("(id = ? OR instr(id, ?) = 1)");
+        params.push(id.clone());
+        params.push(format!("{id}:"));
+    }
+    let through = if let Some(to) = &options.to {
+        params.push(to.clone());
+        "AND je.posted_date <= ?"
+    } else {
+        ""
+    };
+    let sql = format!(
+        "SELECT {bucket} AS day, SUM(p.amount_minor)
+         FROM postings p JOIN journal_entries je ON je.id = p.journal_entry_id
+         WHERE p.account_id IN (SELECT id FROM chart_of_accounts WHERE {})
+         {through}
+         GROUP BY day ORDER BY day",
+        accounts.join(" OR ")
+    );
+    let mut statement = connection.prepare(&sql)?;
+    let mut rows = statement.query(params_from_iter(params.iter()))?;
+    let mut points = Vec::new();
+    let mut balance_minor = 0_i64;
+    while let Some(row) = rows.next()? {
+        balance_minor += row.get::<_, i64>(1)?;
+        let date: String = row.get(0)?;
+        if !date.is_empty() {
+            points.push(DailyBalancePoint {
+                date,
+                balance_minor,
+            });
+        }
+    }
+    Ok(finalize_series(&points, options))
 }
 
 /// Return sparse per-account daily balance series for all asset accounts in a group.
@@ -593,6 +636,44 @@ mod tests {
             .cloned()
             .expect("matching point in full series");
         assert_eq!(filtered.first(), Some(&expected));
+    }
+
+    #[test]
+    fn filtered_merged_series_keeps_inactive_cash_and_counts_descendants_once() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("
+            CREATE TABLE chart_of_accounts(id TEXT PRIMARY KEY);
+            CREATE TABLE journal_entries(id INTEGER PRIMARY KEY, posted_date TEXT);
+            CREATE TABLE postings(account_id TEXT, journal_entry_id INTEGER, amount_minor INTEGER);
+            INSERT INTO chart_of_accounts VALUES ('Cash'),('Cash:Reserve'),('Cash:Main'),('Cashback');
+            INSERT INTO journal_entries VALUES (1,'2024-01-01'),(2,'2024-02-02'),(3,'2024-02-03'),(4,'2024-02-04');
+            INSERT INTO postings VALUES ('Cash:Reserve',1,1000),('Cash:Main',1,500),
+                ('Cash:Main',2,25),('Cash:Main',2,-10),('Cashback',2,900),
+                ('Cash:Main',3,-200),('Cash:Reserve',4,-1000);
+        ").unwrap();
+        let series = super::merged_accounts_daily_balance_series(
+            &db,
+            &["Cash".into(), "Cash:Reserve".into()],
+            &BalanceSeriesQueryOptions {
+                from: Some("2024-02-01".into()),
+                to: Some("2024-02-03".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            series,
+            [
+                DailyBalancePoint {
+                    date: "2024-02-02".into(),
+                    balance_minor: 1515
+                },
+                DailyBalancePoint {
+                    date: "2024-02-03".into(),
+                    balance_minor: 1315
+                },
+            ]
+        );
     }
 
     #[test]

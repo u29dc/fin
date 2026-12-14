@@ -6,7 +6,7 @@ import {
 	type ConnectionState,
 	type GroupId,
 	type GroupMeta,
-} from "$lib/server/skeleton";
+} from "#lib/server/skeleton.ts";
 
 export type ApiMeta = {
 	tool: string;

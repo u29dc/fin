@@ -7,7 +7,7 @@ use crate::config::FinConfig;
 use crate::error::Result;
 use crate::stats::{median_i64, round_ratio};
 use crate::transactions::{
-    SortDirection, TransactionPageQuery, TransactionSortField, query_transactions_page_for_accounts,
+    SortDirection, TransactionPageQuery, TransactionSortField, transaction_rows,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +44,8 @@ pub struct PostingRow {
     pub memo: Option<String>,
     pub provider_txn_id: Option<String>,
     pub provider_balance_minor: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived_provenance: Option<crate::derived_import::DerivedProvenance>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -171,7 +173,7 @@ fn account_match_clause(alias: &str, account_ids: &[String]) -> (String, Vec<Str
 
 fn transfer_exclusion_clause(entry_alias: &str) -> String {
     format!(
-        "NOT EXISTS (\n             SELECT 1\n             FROM postings transfer_posting\n             WHERE transfer_posting.journal_entry_id = {entry_alias}.id\n               AND (\n                 transfer_posting.account_id = 'Equity:Transfers'\n                 OR transfer_posting.account_id LIKE 'Equity:Transfers:%'\n                 OR transfer_posting.account_id = 'Equity:Investments'\n                 OR transfer_posting.account_id LIKE 'Equity:Investments:%'\n               )\n           )"
+        "(NOT EXISTS (SELECT 1 FROM postings transfer_posting WHERE transfer_posting.journal_entry_id = {entry_alias}.id AND (transfer_posting.account_id = 'Equity:Transfers' OR transfer_posting.account_id LIKE 'Equity:Transfers:%' OR transfer_posting.account_id = 'Equity:Investments' OR transfer_posting.account_id LIKE 'Equity:Investments:%')) OR (EXISTS (SELECT 1 FROM derived_sources d JOIN postings dp ON dp.id=d.posting_id WHERE dp.journal_entry_id={entry_alias}.id) AND EXISTS (SELECT 1 FROM postings cp JOIN chart_of_accounts cc ON cc.id=cp.account_id WHERE cp.journal_entry_id={entry_alias}.id AND cc.account_type='expense' AND cp.amount_minor>0)))"
     )
 }
 
@@ -315,9 +317,8 @@ pub fn view_transactions(
     connection: &Connection,
     options: &TransactionQueryOptions,
 ) -> Result<Vec<TransactionRow>> {
-    let page = query_transactions_page_for_accounts(
+    let rows = transaction_rows(
         connection,
-        options.chart_account_ids.as_deref(),
         &TransactionPageQuery {
             chart_account_ids: options.chart_account_ids.clone(),
             from: options.from.clone(),
@@ -332,8 +333,7 @@ pub fn view_transactions(
         },
     )?;
 
-    Ok(page
-        .items
+    Ok(rows
         .into_iter()
         .map(|row| TransactionRow {
             id: row.journal_entry_id,
@@ -363,7 +363,7 @@ pub fn view_ledger(
     }
     if let Some(from) = &options.from {
         clauses.push("posted_at >= ?".to_owned());
-        params.push(format!("{from}T00:00:00"));
+        params.push(from.to_owned());
     }
     if let Some(to) = &options.to {
         clauses.push("posted_at <= ?".to_owned());
@@ -420,7 +420,7 @@ fn load_postings_batch(
     }
 
     let sql = format!(
-        "SELECT id,\n                journal_entry_id,\n                account_id,\n                amount_minor,\n                currency,\n                memo,\n                provider_txn_id,\n                provider_balance_minor\n         FROM postings\n         WHERE journal_entry_id IN ({})\n         ORDER BY journal_entry_id ASC, id ASC",
+        "SELECT p.id, p.journal_entry_id, p.account_id, p.amount_minor, p.currency, p.memo, p.provider_txn_id, p.provider_balance_minor, d.evidence_json, d.native_record_json FROM postings p LEFT JOIN derived_sources d ON d.posting_id=p.id WHERE p.journal_entry_id IN ({}) ORDER BY p.journal_entry_id ASC,p.id ASC",
         placeholders(journal_ids.len())
     );
     let mut statement = connection.prepare(&sql)?;
@@ -436,6 +436,10 @@ fn load_postings_batch(
             memo: row.get(5)?,
             provider_txn_id: row.get(6)?,
             provider_balance_minor: row.get(7)?,
+            derived_provenance: crate::derived_import::provenance_from_json(
+                row.get(8)?,
+                row.get(9)?,
+            )?,
         };
         postings_by_journal
             .entry(posting.journal_entry_id.clone())
@@ -507,7 +511,7 @@ pub fn group_monthly_cashflow(
     let mut extra_conditions = Vec::new();
     if let Some(from) = from {
         extra_conditions.push("je.posted_at >= ?".to_owned());
-        params.push(format!("{from}T00:00:00"));
+        params.push(from.to_owned());
     }
     if let Some(to) = to {
         extra_conditions.push("je.posted_at <= ?".to_owned());

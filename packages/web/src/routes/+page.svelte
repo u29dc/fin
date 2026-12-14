@@ -3,15 +3,15 @@
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 
-	import AccountGroupChart from "$lib/charts/AccountGroupChart.svelte";
-	import Sankey from "$lib/charts/Sankey.svelte";
-	import SeriesChart from "$lib/charts/SeriesChart.svelte";
-	import Treemap from "$lib/charts/Treemap.svelte";
-	import { SANKEY_PALETTE } from "$lib/charts/palette";
-	import type { SankeyLink, SankeyNode, TreemapDataItem } from "$lib/charts/types";
-	import { SEMANTIC_COLORS, type BalancePoint, type CashflowPoint, type InvestmentPoint } from "$lib/charts/utils";
-	import Header from "$lib/Header.svelte";
-	import { theme } from "$lib/theme.svelte";
+	import AccountGroupChart from "#lib/charts/AccountGroupChart.svelte";
+	import Sankey from "#lib/charts/Sankey.svelte";
+	import SeriesChart from "#lib/charts/SeriesChart.svelte";
+	import Treemap from "#lib/charts/Treemap.svelte";
+	import { SANKEY_PALETTE } from "#lib/charts/palette.ts";
+	import type { SankeyLink, SankeyNode, TreemapDataItem } from "#lib/charts/types.ts";
+	import { SEMANTIC_COLORS, type BalancePoint, type CashflowPoint, type InvestmentPoint } from "#lib/charts/utils.ts";
+	import Header from "#lib/Header.svelte";
+	import { theme } from "#lib/theme.svelte.ts";
 	import type {
 		DashboardAccount,
 		DashboardAllocationSnapshot,
@@ -20,7 +20,7 @@
 		DashboardRunwaySummary,
 		ExpenseNode,
 		SankeyFlowData,
-	} from "$lib/server/dashboard";
+	} from "#lib/server/dashboard.ts";
 
 	type GroupId = string;
 
@@ -184,9 +184,9 @@
 
 	function handleGroupChange(nextGroup: GroupId) {
 		group = nextGroup;
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.set("group", nextGroup);
-		goto(url.toString(), { replaceState: true, noScroll: true });
+		goto(url.toString(), { replace: true, reset: false });
 	}
 
 	function getSankeyNodes(groupId: GroupId): SankeyNode[] {

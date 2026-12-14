@@ -1,4 +1,4 @@
-import { browser } from '$app/environment';
+const browser = !import.meta.env.SSR;
 
 type ThemeSetting = 'light' | 'dark' | 'system';
 type ResolvedTheme = 'light' | 'dark';

@@ -43,7 +43,7 @@ export type EchartsRuntime = {
 let runtimePromise: Promise<EchartsRuntime> | null = null;
 
 export function loadEchartsRuntime(): Promise<EchartsRuntime> {
-	runtimePromise ??= import("$lib/charts/echarts") as Promise<EchartsRuntime>;
+	runtimePromise ??= import("#lib/charts/echarts.ts") as Promise<EchartsRuntime>;
 	return runtimePromise;
 }
 

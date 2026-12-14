@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { loadOverviewPageData } from "$lib/server/overview";
+import { loadOverviewPageData } from "#lib/server/overview.ts";
 import type {
 	ConfigShowData,
 	DashboardBalanceData,
@@ -8,7 +8,7 @@ import type {
 	FinApiClient,
 	HealthReport,
 	ViewAccountsData,
-} from "$lib/server/api";
+} from "#lib/server/api.ts";
 
 function createMockClient(overrides: Partial<FinApiClient>): FinApiClient {
 	return {

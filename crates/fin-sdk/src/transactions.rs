@@ -88,6 +88,8 @@ pub struct TransactionDetail {
     #[serde(rename = "domain")]
     pub domain_id: String,
     pub pair_postings: Vec<TransactionCounterpartyPosting>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived_provenance: Option<crate::derived_import::DerivedProvenance>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -129,21 +131,6 @@ impl Default for TransactionPageQuery {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct BaseTransactionRow {
-    posting_id: String,
-    journal_entry_id: String,
-    domain_id: String,
-    chart_account_id: String,
-    posted_at: String,
-    posted_date: String,
-    amount_minor: i64,
-    currency: String,
-    raw_description: String,
-    clean_description: String,
-    counterparty: Option<String>,
-}
-
 #[derive(Debug, Clone)]
 struct TransactionSqlPlan {
     items_from_sql: String,
@@ -158,28 +145,51 @@ pub fn query_transactions_page(
     query: &TransactionPageQuery,
 ) -> Result<TransactionPage> {
     let scoped_account_ids = resolve_scoped_account_ids(config, query);
-    query_transactions_page_for_accounts(connection, scoped_account_ids.as_deref(), query)
+    validate_cursor(query)?;
+    let plan = build_transaction_sql_plan(scoped_account_ids.as_deref(), query)?;
+    let limit = normalize_limit(query.limit);
+    let mut items = read_rows(connection, &plan, query, limit + 1)?;
+    let has_more = items.len() > limit;
+    let total_count = if has_more {
+        items.truncate(limit);
+        count_transactions(
+            connection,
+            &plan.count_from_sql,
+            &plan.where_sql,
+            &plan.params,
+        )?
+    } else {
+        items.len()
+    };
+    let next_cursor = items
+        .last()
+        .map(|row| cursor_from_row(row, query.sort_field, query.sort_direction));
+    Ok(TransactionPage {
+        items,
+        total_count,
+        has_more,
+        next_cursor,
+    })
 }
 
-pub(crate) fn query_transactions_page_for_accounts(
+/// Flat views consume only rows. Avoid counting every matching posting or constructing cursors.
+pub(crate) fn transaction_rows(
     connection: &Connection,
-    chart_account_ids: Option<&[String]>,
     query: &TransactionPageQuery,
-) -> Result<TransactionPage> {
+) -> Result<Vec<TransactionListRow>> {
     validate_cursor(query)?;
+    let plan = build_transaction_sql_plan(query.chart_account_ids.as_deref(), query)?;
+    read_rows(connection, &plan, query, normalize_limit(query.limit))
+}
 
-    let limit = normalize_limit(query.limit);
-    let plan = build_transaction_sql_plan(chart_account_ids, query)?;
-    let total_count = count_transactions(
-        connection,
-        &plan.count_from_sql,
-        &plan.where_sql,
-        &plan.params,
-    )?;
-
+fn read_rows(
+    connection: &Connection,
+    plan: &TransactionSqlPlan,
+    query: &TransactionPageQuery,
+    limit: usize,
+) -> Result<Vec<TransactionListRow>> {
     let order_by = order_by_sql(query.sort_field, query.sort_direction);
-    let mut params = plan.params.clone();
-    params.push((limit + 1).to_string());
+    let limit = limit.to_string();
     let sql = format!(
         "SELECT p.id,\n                je.id,\n                je.domain_id,\n                p.account_id,\n                je.posted_at,\n                je.posted_date,\n                p.amount_minor,\n                p.currency,\n                COALESCE(je.raw_description, je.description),\n                COALESCE(je.clean_description, je.description),\n                je.counterparty\n         {items_from_sql}\n         {where_sql}\n         ORDER BY {order_by}\n         LIMIT ?",
         items_from_sql = plan.items_from_sql,
@@ -187,64 +197,32 @@ pub(crate) fn query_transactions_page_for_accounts(
     );
 
     let mut statement = connection.prepare(&sql)?;
-    let rows = statement.query_map(params_from_iter(params.iter()), |row| {
-        Ok(BaseTransactionRow {
-            posting_id: row.get(0)?,
-            journal_entry_id: row.get(1)?,
-            domain_id: row.get(2)?,
-            chart_account_id: row.get(3)?,
-            posted_at: row.get(4)?,
-            posted_date: row.get(5)?,
-            amount_minor: row.get(6)?,
-            currency: row.get(7)?,
-            raw_description: row.get(8)?,
-            clean_description: row.get(9)?,
-            counterparty: row.get(10)?,
-        })
-    })?;
+    let rows = statement.query_map(
+        params_from_iter(plan.params.iter().chain([&limit])),
+        |row| {
+            Ok(TransactionListRow {
+                pair_account_ids: Vec::new(),
+                posting_id: row.get(0)?,
+                journal_entry_id: row.get(1)?,
+                domain_id: row.get(2)?,
+                chart_account_id: row.get(3)?,
+                posted_at: row.get(4)?,
+                posted_date: row.get(5)?,
+                amount_minor: row.get(6)?,
+                currency: row.get(7)?,
+                raw_description: row.get(8)?,
+                clean_description: row.get(9)?,
+                counterparty: row.get(10)?,
+            })
+        },
+    )?;
 
-    let mut base_rows = Vec::new();
-    for row in rows {
-        base_rows.push(row?);
+    let mut items = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut pairs = load_pair_account_ids(connection, &items)?;
+    for item in &mut items {
+        item.pair_account_ids = pairs.remove(&item.posting_id).unwrap_or_default();
     }
-
-    let has_more = base_rows.len() > limit;
-    if has_more {
-        base_rows.truncate(limit);
-    }
-
-    let pair_accounts = load_pair_account_ids(connection, &base_rows)?;
-    let items = base_rows
-        .iter()
-        .map(|row| TransactionListRow {
-            posting_id: row.posting_id.clone(),
-            journal_entry_id: row.journal_entry_id.clone(),
-            domain_id: row.domain_id.clone(),
-            chart_account_id: row.chart_account_id.clone(),
-            pair_account_ids: pair_accounts
-                .get(&row.posting_id)
-                .cloned()
-                .unwrap_or_default(),
-            posted_at: row.posted_at.clone(),
-            posted_date: row.posted_date.clone(),
-            amount_minor: row.amount_minor,
-            currency: row.currency.clone(),
-            raw_description: row.raw_description.clone(),
-            clean_description: row.clean_description.clone(),
-            counterparty: row.counterparty.clone(),
-        })
-        .collect::<Vec<_>>();
-
-    let next_cursor = items
-        .last()
-        .map(|row| cursor_from_row(row, query.sort_field, query.sort_direction));
-
-    Ok(TransactionPage {
-        items,
-        total_count,
-        has_more,
-        next_cursor,
-    })
+    Ok(items)
 }
 
 pub fn load_transaction_detail(
@@ -274,6 +252,7 @@ pub fn load_transaction_detail(
         is_transfer: row.get::<usize, i64>(12)? == 1,
         domain_id: row.get(13)?,
         pair_postings: load_pair_postings(connection, posting_id)?,
+        derived_provenance: crate::derived_import::provenance_for_posting(connection, posting_id)?,
     };
     Ok(Some(detail))
 }
@@ -371,29 +350,42 @@ fn build_transaction_sql_plan(
 ) -> Result<TransactionSqlPlan> {
     let mut clauses = Vec::new();
     let mut params = Vec::new();
-    let scoped_accounts = chart_account_ids.filter(|account_ids| !account_ids.is_empty());
-
-    let (items_from_sql, count_from_sql) = if scoped_accounts.is_some() {
-        let count_from_sql =
-            "FROM postings p\n         JOIN journal_entries je ON p.journal_entry_id = je.id"
-                .to_owned();
-        let items_from_sql = count_from_sql.clone();
-        (items_from_sql, count_from_sql)
+    // For chronological pages start at the journal timeline and stop as soon as the
+    // limit is reached. An account-first plan sorts the entire history for every page.
+    let join = if query.sort_field == TransactionSortField::PostedAt {
+        "FROM journal_entries je CROSS JOIN postings p ON p.journal_entry_id = je.id"
     } else {
-        let generic_from_sql = "FROM postings p\n         JOIN journal_entries je ON p.journal_entry_id = je.id\n         JOIN chart_of_accounts coa ON p.account_id = coa.id".to_owned();
-        clauses.push("coa.account_type = 'asset'".to_owned());
-        (generic_from_sql.clone(), generic_from_sql)
+        "FROM postings p JOIN journal_entries je ON p.journal_entry_id = je.id"
     };
-
-    if let Some(chart_account_ids) = scoped_accounts {
-        let (account_clause, account_params) = account_match_clause("p", chart_account_ids);
-        clauses.push(account_clause);
-        params.extend(account_params);
-    }
+    let (items_from_sql, count_from_sql) = if let Some(ids) = chart_account_ids {
+        // An empty group must never widen a request to all assets.
+        if ids.is_empty() {
+            clauses.push("0".to_owned());
+        } else {
+            let (account_clause, account_params) = account_match_clause("p", ids);
+            clauses.push(account_clause);
+            params.extend(account_params);
+        }
+        let simple_count = query.from.is_none()
+            && query.to.is_none()
+            && query.search.is_none()
+            && query.domain_id.is_none()
+            && query.after.is_none();
+        let count_from = if simple_count {
+            "FROM postings p"
+        } else {
+            "FROM postings p JOIN journal_entries je ON p.journal_entry_id = je.id"
+        };
+        (join.to_owned(), count_from.to_owned())
+    } else {
+        clauses.push("coa.account_type = 'asset'".to_owned());
+        let sql = format!("{join} JOIN chart_of_accounts coa ON p.account_id = coa.id");
+        (sql.clone(), sql)
+    };
 
     if let Some(from) = &query.from {
         clauses.push("je.posted_at >= ?".to_owned());
-        params.push(format!("{from}T00:00:00"));
+        params.push(from.to_owned());
     }
     if let Some(to) = &query.to {
         clauses.push("je.posted_at <= ?".to_owned());
@@ -549,16 +541,13 @@ fn cursor_from_row(
 
 fn load_pair_account_ids(
     connection: &Connection,
-    rows: &[BaseTransactionRow],
+    rows: &[TransactionListRow],
 ) -> Result<BTreeMap<String, Vec<String>>> {
     if rows.is_empty() {
         return Ok(BTreeMap::new());
     }
 
-    let posting_ids = rows
-        .iter()
-        .map(|row| row.posting_id.clone())
-        .collect::<Vec<_>>();
+    let posting_ids = rows.iter().map(|row| &row.posting_id).collect::<Vec<_>>();
     let placeholders = placeholders(posting_ids.len());
     let sql = format!(
         "SELECT p.id, other.account_id\n         FROM postings p\n         JOIN postings other ON other.journal_entry_id = p.journal_entry_id\n         WHERE p.id IN ({placeholders})\n           AND other.id != p.id\n         ORDER BY p.id ASC, other.account_id ASC"
@@ -647,6 +636,35 @@ mod tests {
     }
 
     #[test]
+    fn unknown_group_never_falls_back_to_all_transactions() {
+        let runtime = open_fixture();
+        let page = query_transactions_page(
+            runtime.connection(),
+            runtime.config(),
+            &TransactionPageQuery {
+                group_id: Some("missing".to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(page.items.is_empty());
+        assert_eq!(page.total_count, 0);
+        assert!(!page.has_more);
+        assert!(page.next_cursor.is_none());
+        assert!(
+            crate::queries::view_transactions(
+                runtime.connection(),
+                &crate::queries::TransactionQueryOptions {
+                    chart_account_ids: Some(Vec::new()),
+                    ..Default::default()
+                }
+            )
+            .unwrap()
+            .is_empty()
+        );
+    }
+
+    #[test]
     fn paginates_personal_transactions_without_duplicates() {
         let runtime = open_fixture();
         let first_page = query_transactions_page(
@@ -677,6 +695,10 @@ mod tests {
         .expect("second page");
 
         assert_eq!(second_page.items.len(), 25);
+        assert_eq!(
+            second_page.total_count,
+            first_page.total_count - first_page.items.len()
+        );
         let first_ids = first_page
             .items
             .iter()

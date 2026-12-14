@@ -10,7 +10,7 @@
 	import PiggyBank from '@lucide/svelte/icons/piggy-bank';
 	import User from '@lucide/svelte/icons/user';
 	import Wallet from '@lucide/svelte/icons/wallet';
-	import ThemeToggle from '$lib/ThemeToggle.svelte';
+	import ThemeToggle from '#lib/ThemeToggle.svelte';
 
 	type GroupId = string;
 	type PageId = 'dashboard' | 'transactions' | 'overview';

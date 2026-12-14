@@ -240,6 +240,7 @@ struct BurnPosting {
 #[derive(Debug, Clone)]
 struct BurnEntry {
     id: String,
+    has_derived_evidence: bool,
     posted_date: String,
     is_transfer: bool,
     description: String,
@@ -326,7 +327,10 @@ pub fn report_burn(
     let mut classified = Vec::<ClassifiedEntry>::new();
     let mut recurrence_inputs = Vec::<(String, RecurrenceObservation)>::new();
 
-    for entry in entries {
+    for entry in entries
+        .into_iter()
+        .flat_map(split_derived_transfer_portions)
+    {
         let Some(portions) = classify_outflow_portions(
             config,
             &entry,
@@ -348,19 +352,20 @@ pub fn report_burn(
         let normalized_label = normalize_label(&label);
         let tax_kind = detect_tax_kind(config, &entry, &portions);
 
-        let bucket =
-            if is_internal_transfer_entry(&entry, &owned_asset_prefixes, &household_counterparties)
-            {
-                BurnBucketKind::TransferExcluded
-            } else if tax_kind == Some(PeriodicKind::Vat) {
-                BurnBucketKind::VatPassThrough
-            } else if tax_kind.is_some() {
-                BurnBucketKind::PeriodicObligation
-            } else {
-                BurnBucketKind::RecurringBaseline
-            };
+        let bucket = if !is_expense_refund(&entry)
+            && is_internal_transfer_entry(&entry, &owned_asset_prefixes, &household_counterparties)
+        {
+            BurnBucketKind::TransferExcluded
+        } else if tax_kind == Some(PeriodicKind::Vat) {
+            BurnBucketKind::VatPassThrough
+        } else if tax_kind.is_some() {
+            BurnBucketKind::PeriodicObligation
+        } else {
+            BurnBucketKind::RecurringBaseline
+        };
 
-        if bucket == BurnBucketKind::RecurringBaseline {
+        // Refunds reduce observed cost, but cannot establish a recurring commitment.
+        if bucket == BurnBucketKind::RecurringBaseline && effective_minor > 0 {
             recurrence_inputs.push((
                 normalized_label.clone(),
                 RecurrenceObservation {
@@ -733,6 +738,7 @@ pub fn report_two_pool_runway(
 #[derive(Debug)]
 struct EntryRow {
     journal_entry_id: String,
+    has_derived_evidence: bool,
     posted_date: String,
     is_transfer: bool,
     description: String,
@@ -749,11 +755,12 @@ fn load_entries_in_window(
     from_date: &str,
     to_date: &str,
 ) -> Result<Vec<BurnEntry>> {
-    let sql = "SELECT je.id,\n                     je.posted_date,\n                     je.is_transfer,\n                     je.description,\n                     je.raw_description,\n                     je.clean_description,\n                     je.counterparty,\n                     p.account_id,\n                     coa.account_type,\n                     p.amount_minor\n              FROM journal_entries je\n              JOIN postings p ON p.journal_entry_id = je.id\n              JOIN chart_of_accounts coa ON coa.id = p.account_id\n              WHERE je.posted_date >= ?1\n                AND je.posted_date <= ?2\n              ORDER BY je.posted_at ASC, je.id ASC, p.id ASC";
+    let sql = "SELECT je.id,\n                     je.posted_date,\n                     je.is_transfer,\n                     je.description,\n                     je.raw_description,\n                     je.clean_description,\n                     je.counterparty,\n                     p.account_id,\n                     coa.account_type,\n                     p.amount_minor, d.derived_id IS NOT NULL\n              FROM journal_entries je\n              JOIN postings p ON p.journal_entry_id = je.id\n              LEFT JOIN derived_sources d ON d.posting_id=p.id\n              JOIN chart_of_accounts coa ON coa.id = p.account_id\n              WHERE je.posted_date >= ?1\n                AND je.posted_date <= ?2\n              ORDER BY je.posted_at ASC, je.id ASC, p.id ASC";
     let mut statement = connection.prepare(sql)?;
     let rows = statement.query_map([from_date, to_date], |row| {
         Ok(EntryRow {
             journal_entry_id: row.get(0)?,
+            has_derived_evidence: row.get(10)?,
             posted_date: row.get(1)?,
             is_transfer: row.get::<usize, i64>(2)? == 1,
             description: row.get(3)?,
@@ -781,6 +788,7 @@ fn load_entries_in_window(
         if start_new {
             entries.push(BurnEntry {
                 id: row.journal_entry_id.clone(),
+                has_derived_evidence: false,
                 posted_date: row.posted_date,
                 is_transfer: row.is_transfer,
                 description: row.description.clone(),
@@ -795,6 +803,10 @@ fn load_entries_in_window(
             });
         }
 
+        entries
+            .last_mut()
+            .expect("entry inserted")
+            .has_derived_evidence |= row.has_derived_evidence;
         entries
             .last_mut()
             .expect("entry inserted")
@@ -897,9 +909,10 @@ fn classify_outflow_portions(
     ownership_mode: OwnershipMode,
 ) -> Option<Vec<EntryOutflowPortion>> {
     let mut by_group = BTreeMap::<String, i64>::new();
+    let expense_refund = is_expense_refund(entry);
 
     for posting in &entry.postings {
-        if posting.account_type != "asset" || posting.amount_minor >= 0 {
+        if posting.account_type != "asset" || (posting.amount_minor >= 0 && !expense_refund) {
             continue;
         }
         let Some(group_id) = group_for_account(config, &posting.account_id) else {
@@ -935,6 +948,28 @@ fn classify_outflow_portions(
     )
 }
 
+// A cash credit reverses spending only when every counter-posting is an expense
+// credit and the journal balances. Income, equity and asset transfers never qualify.
+fn is_expense_refund(entry: &BurnEntry) -> bool {
+    if entry.is_transfer {
+        return false;
+    }
+    let mut asset_credit = 0i128;
+    let mut expense_credit = 0i128;
+    for posting in &entry.postings {
+        match posting.account_type.as_str() {
+            "asset" if posting.amount_minor > 0 => {
+                asset_credit += i128::from(posting.amount_minor);
+            }
+            "expense" if posting.amount_minor < 0 => {
+                expense_credit -= i128::from(posting.amount_minor);
+            }
+            _ => return false,
+        }
+    }
+    asset_credit > 0 && asset_credit == expense_credit
+}
+
 fn group_for_account(config: &FinConfig, account_id: &str) -> Option<String> {
     config
         .accounts
@@ -966,6 +1001,66 @@ fn preferred_label(entry: &BurnEntry) -> String {
 
 fn normalize_label(value: &str) -> String {
     value.trim().to_ascii_lowercase()
+}
+
+// A reconstructed payment can contain both spending and a non-spending movement.
+// Split only the reporting view; the original bank transaction remains one journal.
+fn split_derived_transfer_portions(entry: BurnEntry) -> Vec<BurnEntry> {
+    if !entry.has_derived_evidence || entry.is_transfer {
+        return vec![entry];
+    }
+    let transfer_counter = |p: &BurnPosting| {
+        p.account_id == "Equity:Transfers"
+            || p.account_id.starts_with("Equity:Transfers:")
+            || p.account_id == "Equity:Investments"
+            || p.account_id.starts_with("Equity:Investments:")
+    };
+    let assets = entry
+        .postings
+        .iter()
+        .filter(|p| p.account_type == "asset")
+        .collect::<Vec<_>>();
+    if assets.len() != 1 || assets[0].amount_minor >= 0 {
+        return vec![entry];
+    }
+    let transfer: i64 = entry
+        .postings
+        .iter()
+        .filter(|p| transfer_counter(p) && p.amount_minor > 0)
+        .map(|p| p.amount_minor)
+        .sum();
+    let expense: i64 = entry
+        .postings
+        .iter()
+        .filter(|p| p.account_type == "expense" && p.amount_minor > 0)
+        .map(|p| p.amount_minor)
+        .sum();
+    if transfer <= 0
+        || expense <= 0
+        || i128::from(transfer) + i128::from(expense) != -i128::from(assets[0].amount_minor)
+    {
+        return vec![entry];
+    }
+    let mut transfer_part = entry.clone();
+    transfer_part.is_transfer = true;
+    transfer_part
+        .postings
+        .retain(|p| p.account_type == "asset" || transfer_counter(p));
+    transfer_part
+        .postings
+        .iter_mut()
+        .filter(|p| p.account_type == "asset")
+        .for_each(|p| p.amount_minor = -transfer);
+    let mut expense_part = entry;
+    expense_part
+        .postings
+        .retain(|p| p.account_type == "asset" || p.account_type == "expense");
+    expense_part
+        .postings
+        .iter_mut()
+        .filter(|p| p.account_type == "asset")
+        .for_each(|p| p.amount_minor = -expense);
+    vec![transfer_part, expense_part]
 }
 
 fn is_internal_transfer_entry(
@@ -1488,6 +1583,47 @@ mod tests {
     };
     use crate::config::{ReserveMode, parse_fin_config};
     use crate::db::{ensure_chart_of_accounts_seeded, migrate_to_latest};
+
+    #[test]
+    fn only_balanced_expense_reversals_qualify_as_refunds_for_any_source() {
+        let refund = super::BurnEntry {
+            id: "native-refund".into(),
+            has_derived_evidence: false,
+            posted_date: "2026-07-01".into(),
+            is_transfer: false,
+            description: "Synthetic refund".into(),
+            raw_description: "Synthetic refund".into(),
+            clean_description: "Synthetic refund".into(),
+            counterparty: None,
+            postings: vec![
+                super::BurnPosting {
+                    account_id: "Assets:Personal:Bank".into(),
+                    account_type: "asset".into(),
+                    amount_minor: 1250,
+                },
+                super::BurnPosting {
+                    account_id: "Expenses:Other".into(),
+                    account_type: "expense".into(),
+                    amount_minor: -1250,
+                },
+            ],
+        };
+        assert!(super::is_expense_refund(&refund));
+        for kind in ["income", "equity", "asset", "liability"] {
+            let mut other = refund.clone();
+            other.postings[1].account_type = kind.into();
+            assert!(!super::is_expense_refund(&other), "{kind}");
+        }
+        let mut unbalanced = refund.clone();
+        unbalanced.postings[1].amount_minor = -1200;
+        assert!(!super::is_expense_refund(&unbalanced));
+        let mut transfer = refund.clone();
+        transfer.is_transfer = true;
+        assert!(!super::is_expense_refund(&transfer));
+        let mut derived = refund;
+        derived.has_derived_evidence = true;
+        assert!(super::is_expense_refund(&derived));
+    }
 
     #[test]
     fn recurrence_detection_identifies_monthly_variable_and_one_off() {

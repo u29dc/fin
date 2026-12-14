@@ -1,7 +1,7 @@
 <script lang="ts" generics="T">
 	import { onMount } from 'svelte';
 
-	import { theme } from '$lib/theme.svelte';
+	import { theme } from '#lib/theme.svelte.ts';
 	import { loadEchartsRuntime, type EChartsType, type EchartsRuntime } from './runtime';
 	import type { LineSeriesDefinition, MarkLineItem } from './types';
 	import { asRgba } from './utils';

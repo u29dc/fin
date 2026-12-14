@@ -8,7 +8,7 @@ import {
 	type TransactionListRow,
 	type TransactionSortField,
 	type ViewTransactionsData,
-} from "$lib/server/api";
+} from "#lib/server/api.ts";
 import {
 	resolveGroup,
 	resolveSort,
@@ -16,7 +16,7 @@ import {
 	type ConnectionState,
 	type GroupId,
 	type GroupMeta,
-} from "$lib/server/skeleton";
+} from "#lib/server/skeleton.ts";
 import {
 	TRANSACTION_LIST_LIMIT,
 	type TransactionDetail,
@@ -25,7 +25,7 @@ import {
 	type TransactionListState,
 	type TransactionsSortColumn,
 	type TransactionsSortDirection,
-} from "$lib/transactions";
+} from "#lib/transactions.ts";
 
 export {
 	filterTransactionItems,
@@ -36,7 +36,7 @@ export {
 	type TransactionListState,
 	type TransactionsSortColumn,
 	type TransactionsSortDirection,
-} from "$lib/transactions";
+} from "#lib/transactions.ts";
 
 const SEARCH_PARAM = "search";
 const SELECTED_PARAM = "selected";

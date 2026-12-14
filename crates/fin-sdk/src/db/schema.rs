@@ -7,11 +7,16 @@ pub struct MigrationMetadata {
     pub notes: &'static str,
 }
 
-pub const SCHEMA_VERSION: i32 = 7;
+pub const SCHEMA_VERSION: i32 = 8;
 
-pub const REQUIRED_TABLES: [&str; 3] = ["chart_of_accounts", "journal_entries", "postings"];
+pub const REQUIRED_TABLES: [&str; 4] = [
+    "chart_of_accounts",
+    "journal_entries",
+    "postings",
+    "derived_sources",
+];
 
-pub const MIGRATION_METADATA: [MigrationMetadata; 7] = [
+pub const MIGRATION_METADATA: [MigrationMetadata; 8] = [
     MigrationMetadata {
         from_version: 0,
         to_version: 1,
@@ -61,7 +66,32 @@ pub const MIGRATION_METADATA: [MigrationMetadata; 7] = [
         parity_source: "main:transaction-domains",
         notes: "Add semantic domain grouping to journal entries.",
     },
+    MigrationMetadata {
+        from_version: 7,
+        to_version: 8,
+        name: "derived-statement-provenance",
+        parity_source: "main:derived-import",
+        notes: "Separate derived identities and immutable evidence from native provider transaction IDs.",
+    },
 ];
+
+pub const DERIVED_SCHEMA_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS derived_sources (
+    account_id TEXT NOT NULL REFERENCES chart_of_accounts(id),
+    derived_id TEXT NOT NULL,
+    posting_id TEXT NOT NULL UNIQUE REFERENCES postings(id) ON DELETE RESTRICT,
+    source_file TEXT NOT NULL,
+    source_sha256 TEXT NOT NULL,
+    source_page INTEGER NOT NULL CHECK (source_page > 0),
+    source_row INTEGER NOT NULL CHECK (source_row > 0),
+    date_precision TEXT NOT NULL CHECK (date_precision = 'day'),
+    posted_date TEXT NOT NULL,
+    evidence_json TEXT NOT NULL,
+    native_record_json TEXT,
+    PRIMARY KEY (account_id, derived_id)
+);
+CREATE INDEX IF NOT EXISTS idx_derived_sources_date ON derived_sources(account_id, posted_date);
+"#;
 
 pub const SCHEMA_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS chart_of_accounts (
@@ -120,4 +150,20 @@ CREATE INDEX IF NOT EXISTS idx_chart_of_accounts_parent ON chart_of_accounts(par
 CREATE UNIQUE INDEX IF NOT EXISTS idx_postings_provider_txn
     ON postings(provider_txn_id, account_id)
     WHERE provider_txn_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS derived_sources (
+    account_id TEXT NOT NULL REFERENCES chart_of_accounts(id),
+    derived_id TEXT NOT NULL,
+    posting_id TEXT NOT NULL UNIQUE REFERENCES postings(id) ON DELETE RESTRICT,
+    source_file TEXT NOT NULL,
+    source_sha256 TEXT NOT NULL,
+    source_page INTEGER NOT NULL CHECK (source_page > 0),
+    source_row INTEGER NOT NULL CHECK (source_row > 0),
+    date_precision TEXT NOT NULL CHECK (date_precision = 'day'),
+    posted_date TEXT NOT NULL,
+    evidence_json TEXT NOT NULL,
+    native_record_json TEXT,
+    PRIMARY KEY (account_id, derived_id)
+);
+CREATE INDEX IF NOT EXISTS idx_derived_sources_date ON derived_sources(account_id, posted_date);
 "#;

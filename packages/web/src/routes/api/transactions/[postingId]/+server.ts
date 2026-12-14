@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 
-import { createFinApiClient } from "$lib/server/api";
-import { fetchTransactionDetail } from "$lib/server/transactions";
+import { createFinApiClient } from "#lib/server/api.ts";
+import { fetchTransactionDetail } from "#lib/server/transactions.ts";
 
 export async function GET({ params }: { params: { postingId: string } }) {
 	const postingId = params.postingId?.trim();

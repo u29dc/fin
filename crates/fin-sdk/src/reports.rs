@@ -102,7 +102,6 @@ pub struct ConsolidatedSummary {
 struct GroupReportContext {
     cashflow: Vec<MonthlyCashflowPoint>,
     balance_points: Vec<MonthlyBalancePoint>,
-    cashflow_totals: CashflowTotals,
     reserve_policy: ResolvedReservePolicy,
     expense_reserve_monthly_basis_minor: i64,
     expense_reserve_minor: i64,
@@ -397,12 +396,6 @@ fn build_group_report_context(
         * reserve_policy.factor)
         .round() as i64;
     let tax_rate = tax_rate_for_group(config, group_id);
-    let cashflow_totals = CashflowTotals {
-        income_minor: cashflow.iter().map(|point| point.income_minor).sum(),
-        expense_minor: cashflow.iter().map(|point| point.expense_minor).sum(),
-        net_minor: cashflow.iter().map(|point| point.net_minor).sum(),
-    };
-
     Ok(GroupReportContext {
         balance_points,
         fallback_balance_minor: if cashflow.is_empty() {
@@ -421,7 +414,6 @@ fn build_group_report_context(
         burn_rate_minor: burn_rate(&expenses, &burn_rate_method),
         median_expense_minor,
         cashflow,
-        cashflow_totals,
     })
 }
 
@@ -531,8 +523,15 @@ pub fn report_cashflow(
     from: Option<&str>,
     to: Option<&str>,
 ) -> Result<(Vec<MonthlyCashflowPoint>, CashflowTotals)> {
-    let context = build_group_report_context(connection, config, group_id, from, to, months, None)?;
-    Ok((context.cashflow, context.cashflow_totals))
+    // A cashflow report needs no balance history, reserve calculation or burn analysis.
+    let cashflow = group_monthly_cashflow(connection, config, group_id, from, to, months)?;
+    let cashflow_totals = CashflowTotals {
+        income_minor: cashflow.iter().map(|point| point.income_minor).sum(),
+        expense_minor: cashflow.iter().map(|point| point.expense_minor).sum(),
+        net_minor: cashflow.iter().map(|point| point.net_minor).sum(),
+    };
+
+    Ok((cashflow, cashflow_totals))
 }
 
 pub fn report_health(

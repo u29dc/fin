@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
 
-	import Header from "$lib/Header.svelte";
+	import Header from "#lib/Header.svelte";
 	import {
 		type TransactionDetail,
 		type TransactionListItem,
 		type TransactionListState,
 		type TransactionsSortColumn,
 		type TransactionsSortDirection,
-	} from "$lib/transactions";
-	import type { TransactionsPageData } from "$lib/server/transactions";
+	} from "#lib/transactions.ts";
+	import type { TransactionsPageData } from "#lib/server/transactions.ts";
 
 	type GroupId = string;
 
@@ -341,6 +341,7 @@
 	}
 
 	function formatDateTime(isoDateTime: string): string {
+		if (/^\d{4}-\d{2}-\d{2}$/.test(isoDateTime)) return `${formatDate(isoDateTime)} (time unavailable)`;
 		return new Date(isoDateTime).toLocaleString("en-GB", {
 			day: "numeric",
 			month: "short",

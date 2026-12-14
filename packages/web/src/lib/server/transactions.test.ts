@@ -7,14 +7,14 @@ import {
 	loadTransactionsPageData,
 	TRANSACTION_LIST_LIMIT,
 	type TransactionListItem,
-} from "$lib/server/transactions";
+} from "#lib/server/transactions.ts";
 import type {
 	ConfigShowData,
 	FinApiClient,
 	HealthReport,
 	TransactionDetailData,
 	ViewTransactionsData,
-} from "$lib/server/api";
+} from "#lib/server/api.ts";
 
 function createMockClient(overrides: Partial<FinApiClient>): FinApiClient {
 	return {

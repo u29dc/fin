@@ -1,7 +1,7 @@
 <script lang="ts">
 	import LineChart from './LineChart.svelte';
 	import SeriesChart from './SeriesChart.svelte';
-	import { theme } from '$lib/theme.svelte';
+	import { theme } from '#lib/theme.svelte.ts';
 	import {
 		type AnnualReturns,
 		type BalancePoint,
